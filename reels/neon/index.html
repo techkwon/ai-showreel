@@ -1,0 +1,2839 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>MOTION REEL ’26 — 15s Motion Design Showreel</title>
+<style>
+  *, *::before, *::after {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+  }
+
+  :root {
+    --bg: #050608;
+    --panel: rgba(12, 14, 20, 0.78);
+    --border: rgba(255, 255, 255, 0.12);
+    --text: #f4f2ec;
+    --muted: rgba(244, 242, 236, 0.55);
+    --lime: #d2ff3f;
+    --cobalt: #2d5bff;
+    --vermilion: #ff3b1f;
+    --cyan: #00f0ff;
+    --font-sans: "SF Pro Display", "Inter", "Helvetica Neue", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    --font-mono: "SF Mono", "JetBrains Mono", "Menlo", ui-monospace, monospace;
+  }
+
+  html, body {
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--font-sans);
+    -webkit-font-smoothing: antialiased;
+    user-select: none;
+  }
+
+  .viewport {
+    position: relative;
+    width: 100vw;
+    height: 100vh;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background:
+      radial-gradient(circle at 50% 45%, rgba(45, 91, 255, 0.08), transparent 60%),
+      radial-gradient(circle at 20% 80%, rgba(210, 255, 63, 0.04), transparent 50%),
+      #040507;
+  }
+
+  .stage-wrap {
+    position: relative;
+    width: min(100vw, calc(100vh * 16 / 9));
+    height: min(100vh, calc(100vw * 9 / 16));
+    background: #07080b;
+    box-shadow:
+      0 30px 100px rgba(0, 0, 0, 0.85),
+      0 0 0 1px rgba(255, 255, 255, 0.07);
+    overflow: hidden;
+    cursor: pointer;
+  }
+
+  canvas#reel {
+    display: block;
+    width: 100%;
+    height: 100%;
+  }
+
+  /* Sound unlock pill (shown unobtrusively if browser blocks autoplay audio) */
+  .sound-toast {
+    position: absolute;
+    top: 20px;
+    right: 20px;
+    z-index: 20;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 8px 14px;
+    border-radius: 999px;
+    background: rgba(10, 12, 18, 0.78);
+    border: 1px solid rgba(210, 255, 63, 0.45);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+    color: var(--lime);
+    font-family: var(--font-mono);
+    font-size: 11px;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    cursor: pointer;
+    transition: opacity 0.35s ease, transform 0.35s cubic-bezier(0.16, 1, 0.3, 1), background 0.2s ease;
+    box-shadow: 0 8px 28px rgba(0, 0, 0, 0.45);
+  }
+
+  .sound-toast:hover {
+    background: rgba(210, 255, 63, 0.14);
+    transform: translateY(-1px);
+  }
+
+  .sound-toast.hidden {
+    opacity: 0;
+    pointer-events: none;
+    transform: translateY(-8px);
+  }
+
+  .sound-dot {
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: var(--lime);
+    box-shadow: 0 0 10px var(--lime);
+    animation: pulseDot 1.1s infinite ease-in-out;
+  }
+
+  @keyframes pulseDot {
+    0%, 100% { transform: scale(1); opacity: 1; }
+    50% { transform: scale(1.45); opacity: 0.45; }
+  }
+
+  /* Broadcast Control HUD */
+  .hud {
+    position: absolute;
+    left: 16px;
+    right: 16px;
+    bottom: 16px;
+    z-index: 15;
+    padding: 10px 14px 12px;
+    border-radius: 14px;
+    background: var(--panel);
+    border: 1px solid var(--border);
+    backdrop-filter: blur(16px);
+    -webkit-backdrop-filter: blur(16px);
+    box-shadow: 0 18px 48px rgba(0, 0, 0, 0.55);
+    transition: opacity 0.35s ease, transform 0.35s cubic-bezier(0.16, 1, 0.3, 1);
+  }
+
+  .stage-wrap.hud-hidden .hud {
+    opacity: 0;
+    transform: translateY(12px);
+    pointer-events: none;
+  }
+
+  .stage-wrap.hud-hidden {
+    cursor: none;
+  }
+
+  .scrubber-row {
+    position: relative;
+    height: 22px;
+    display: flex;
+    align-items: center;
+    cursor: pointer;
+    margin-bottom: 8px;
+  }
+
+  .track-bg {
+    position: relative;
+    width: 100%;
+    height: 5px;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.12);
+    overflow: visible;
+  }
+
+  .track-fill {
+    position: absolute;
+    left: 0;
+    top: 0;
+    bottom: 0;
+    width: 0%;
+    border-radius: 999px;
+    background: linear-gradient(90deg, var(--cobalt), var(--cyan), var(--lime));
+    box-shadow: 0 0 12px rgba(210, 255, 63, 0.45);
+  }
+
+  .track-thumb {
+    position: absolute;
+    top: 50%;
+    left: 0%;
+    width: 13px;
+    height: 13px;
+    border-radius: 50%;
+    background: #ffffff;
+    border: 2px solid #07080b;
+    transform: translate(-50%, -50%) scale(0.9);
+    box-shadow: 0 0 10px rgba(255, 255, 255, 0.6);
+    transition: transform 0.15s ease;
+  }
+
+  .scrubber-row:hover .track-thumb {
+    transform: translate(-50%, -50%) scale(1.2);
+  }
+
+  .chapter-tick {
+    position: absolute;
+    top: -3px;
+    width: 1.5px;
+    height: 11px;
+    background: rgba(255, 255, 255, 0.35);
+    pointer-events: none;
+  }
+
+  .controls-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    flex-wrap: wrap;
+  }
+
+  .ctrl-group {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+
+  .btn {
+    appearance: none;
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    background: rgba(255, 255, 255, 0.05);
+    color: var(--text);
+    height: 30px;
+    padding: 0 10px;
+    border-radius: 8px;
+    font-family: var(--font-mono);
+    font-size: 11px;
+    letter-spacing: 0.04em;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    cursor: pointer;
+    transition: background 0.18s ease, border-color 0.18s ease, color 0.18s ease, transform 0.12s ease;
+  }
+
+  .btn:hover {
+    background: rgba(255, 255, 255, 0.12);
+    border-color: rgba(255, 255, 255, 0.28);
+  }
+
+  .btn:active {
+    transform: scale(0.96);
+  }
+
+  .btn.active {
+    background: rgba(210, 255, 63, 0.15);
+    border-color: rgba(210, 255, 63, 0.5);
+    color: var(--lime);
+  }
+
+  .btn-icon {
+    width: 30px;
+    padding: 0;
+  }
+
+  .timecode {
+    font-family: var(--font-mono);
+    font-size: 12px;
+    letter-spacing: 0.06em;
+    color: var(--text);
+    padding: 0 6px;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .timecode span {
+    color: var(--muted);
+  }
+
+  .chapters {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    flex-wrap: nowrap;
+    overflow: hidden;
+  }
+
+  .chap-pill {
+    appearance: none;
+    border: 1px solid transparent;
+    background: transparent;
+    color: var(--muted);
+    font-family: var(--font-mono);
+    font-size: 10px;
+    letter-spacing: 0.06em;
+    padding: 4px 7px;
+    border-radius: 6px;
+    cursor: pointer;
+    text-transform: uppercase;
+    transition: all 0.18s ease;
+    white-space: nowrap;
+  }
+
+  .chap-pill:hover {
+    color: var(--text);
+    background: rgba(255, 255, 255, 0.06);
+  }
+
+  .chap-pill.current {
+    color: #07080b;
+    background: var(--lime);
+    font-weight: 700;
+  }
+
+  @media (max-width: 860px) {
+    .chapters {
+      display: none;
+    }
+    .hud {
+      left: 10px;
+      right: 10px;
+      bottom: 10px;
+      padding: 8px 10px;
+    }
+  }
+</style>
+</head>
+<body>
+<div class="viewport">
+  <div class="stage-wrap" id="stageWrap">
+    <canvas id="reel"></canvas>
+
+    <button class="sound-toast" id="soundToast" title="Enable synthesized 128 BPM soundtrack">
+      <span class="sound-dot"></span>
+      <span>Click for Sound (128 BPM Synth)</span>
+    </button>
+
+    <div class="hud" id="hud">
+      <div class="scrubber-row" id="scrubber">
+        <div class="track-bg" id="trackBg">
+          <div class="track-fill" id="trackFill"></div>
+          <div class="track-thumb" id="trackThumb"></div>
+        </div>
+      </div>
+
+      <div class="controls-row">
+        <div class="ctrl-group">
+          <button class="btn btn-icon" id="playBtn" title="Play / Pause (Space)" aria-label="Play or Pause">
+            <svg id="playIcon" width="13" height="13" viewBox="0 0 16 16" fill="currentColor"></svg>
+          </button>
+          <button class="btn btn-icon" id="restartBtn" title="Restart (R)" aria-label="Restart">
+            <svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M2.5 8a5.5 5.5 0 1 0 1.4-3.7" />
+              <path d="M2.5 3.5v3h3" />
+            </svg>
+          </button>
+          <div class="timecode" id="timecode">00:00:00 <span>/ 00:15:00</span></div>
+        </div>
+
+        <div class="chapters" id="chaptersBar"></div>
+
+        <div class="ctrl-group">
+          <button class="btn active" id="loopBtn" title="Toggle Loop">LOOP</button>
+          <button class="btn" id="muteBtn" title="Mute / Unmute (M)">AUDIO OFF</button>
+          <button class="btn btn-icon" id="fsBtn" title="Fullscreen (F)" aria-label="Fullscreen">
+            <svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round">
+              <path d="M2.5 6V2.5H6M10 2.5h3.5V6M13.5 10v3.5H10M6 13.5H2.5V10" />
+            </svg>
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+(() => {
+  'use strict';
+
+  // =========================================================================
+  // 1. CONSTANTS, TIMING & 128 BPM MUSICAL GRID
+  // =========================================================================
+  const DURATION = 15.0; // Exact 15.000 seconds = 32 beats at 128 BPM
+  const BPM = 128;
+  const BEAT_SEC = 60 / BPM; // 0.46875s per beat
+  const W = 1920;
+  const H = 1080;
+
+  const CHAPTERS = [
+    { id: 0, label: '01 INTRO',   start: 0.000,   end: 1.875   }, // Beats 0-4
+    { id: 1, label: '02 TYPE',    start: 1.875,   end: 4.6875  }, // Beats 4-10
+    { id: 2, label: '03 3D LAB',  start: 4.6875,  end: 7.500   }, // Beats 10-16
+    { id: 3, label: '04 UI/DATA', start: 7.500,   end: 10.3125 }, // Beats 16-22
+    { id: 4, label: '05 FLUID',   start: 10.3125, end: 12.65625}, // Beats 22-27
+    { id: 5, label: '06 FINALE',  start: 12.65625,end: 15.000  }, // Beats 27-32
+  ];
+
+  const PAL = {
+    obsidian: '#07080B',
+    ink: '#0E1017',
+    bone: '#F4F2EC',
+    lime: '#D2FF3F',
+    cobalt: '#2D5BFF',
+    vermilion: '#FF3B1F',
+    cyan: '#00F0FF',
+    violet: '#9D4EDD',
+    magenta: '#FF2A85',
+    gold: '#FFB800',
+  };
+
+  // =========================================================================
+  // 2. MATH, PRNG & MOTION DESIGN EASING LIBRARY
+  // =========================================================================
+  const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v));
+  const lerp = (a, b, t) => a + (b - a) * t;
+  const invLerp = (a, b, v) => clamp((v - a) / (b - a), 0, 1);
+  const smoothstep = (a, b, v) => {
+    const x = invLerp(a, b, v);
+    return x * x * (3 - 2 * x);
+  };
+
+  // Premium Motion Curves
+  const easeOutExpo = x => (x >= 1 ? 1 : 1 - Math.pow(2, -10 * clamp(x)));
+  const easeInExpo = x => (x <= 0 ? 0 : Math.pow(2, 10 * clamp(x) - 10));
+  const easeInOutExpo = x => {
+    x = clamp(x);
+    if (x === 0 || x === 1) return x;
+    return x < 0.5 ? Math.pow(2, 20 * x - 10) / 2 : (2 - Math.pow(2, -20 * x + 10)) / 2;
+  };
+  const easeOutQuint = x => 1 - Math.pow(1 - clamp(x), 5);
+  const easeInOutCubic = x => {
+    x = clamp(x);
+    return x < 0.5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2;
+  };
+  const easeOutBack = (x, s = 1.70158) => {
+    x = clamp(x);
+    const t = x - 1;
+    return 1 + (s + 1) * t * t * t + s * t * t;
+  };
+  const easeInBack = (x, s = 1.70158) => {
+    x = clamp(x);
+    return (s + 1) * x * x * x - s * x * x;
+  };
+  const easeOutElastic = x => {
+    x = clamp(x);
+    if (x === 0 || x === 1) return x;
+    return Math.pow(2, -10 * x) * Math.sin((x * 10 - 0.75) * (2 * Math.PI) / 3) + 1;
+  };
+  const spring = (x, damping = 6.5, freq = 14) => {
+    x = clamp(x);
+    if (x === 0) return 0;
+    if (x === 1) return 1;
+    return 1 - Math.exp(-damping * x) * Math.cos(freq * x);
+  };
+
+  // Deterministic PRNG (Mulberry32)
+  function mulberry32(seed) {
+    let a = seed >>> 0;
+    return () => {
+      a |= 0;
+      a = (a + 0x6D2B79F5) | 0;
+      let t = Math.imul(a ^ (a >>> 15), 1 | a);
+      t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+  }
+
+  // Beat pulse helper: sharp kick envelope every beat (or custom subdivision)
+  function beatPulse(t, subdiv = 1, decay = 7.5) {
+    const phase = ((t / BEAT_SEC) * subdiv) % 1;
+    return Math.exp(-phase * decay);
+  }
+
+  // Smooth value noise for deterministic organic motion
+  function hash1(n) {
+    const s = Math.sin(n * 127.1 + 311.7) * 43758.5453123;
+    return s - Math.floor(s);
+  }
+  function noise1(x) {
+    const i = Math.floor(x);
+    const f = x - i;
+    const u = f * f * (3 - 2 * f);
+    return lerp(hash1(i), hash1(i + 1), u);
+  }
+
+  // Rounded rectangle helper
+  function roundRectPath(ctx, x, y, w, h, r) {
+    const rr = Math.min(r, w * 0.5, h * 0.5);
+    ctx.beginPath();
+    ctx.moveTo(x + rr, y);
+    ctx.arcTo(x + w, y, x + w, y + h, rr);
+    ctx.arcTo(x + w, y + h, x, y + h, rr);
+    ctx.arcTo(x, y + h, x, y, rr);
+    ctx.arcTo(x, y, x + w, y, rr);
+    ctx.closePath();
+  }
+
+  // =========================================================================
+  // 3. PRECOMPUTED PROCEDURAL ASSETS (GRAIN, 3D MESHES, PARTICLES)
+  // =========================================================================
+
+  // 3A. Film grain tile (fast tiled canvas pattern)
+  const grainCanvas = document.createElement('canvas');
+  grainCanvas.width = 256;
+  grainCanvas.height = 256;
+  const gCtx = grainCanvas.getContext('2d');
+  const gImg = gCtx.createImageData(256, 256);
+  const gRand = mulberry32(20260420);
+  for (let i = 0; i < gImg.data.length; i += 4) {
+    const v = (gRand() * 255) | 0;
+    gImg.data[i] = v;
+    gImg.data[i + 1] = v;
+    gImg.data[i + 2] = v;
+    gImg.data[i + 3] = 20;
+  }
+  gCtx.putImageData(gImg, 0, 0);
+
+  // 3B. 3D Torus Knot Mesh (p=2, q=3) with twist-free parallel-transport frame & outward normals
+  function buildTorusKnot(uSegs = 88, vSegs = 18, R = 215, tube = 56) {
+    const verts = [];
+    const faces = [];
+    const p = 2, q = 3;
+
+    const knotPoint = u => {
+      const cu = Math.cos(p * u), su = Math.sin(p * u);
+      const cq = Math.cos(q * u), sq = Math.sin(q * u);
+      const rad = R * (0.68 + 0.32 * cq);
+      return [rad * cu, rad * su, R * 0.44 * sq];
+    };
+
+    const centers = [];
+    const tangents = [];
+    for (let i = 0; i < uSegs; i++) {
+      const u = (i / uSegs) * Math.PI * 2;
+      const uNext = ((i + 0.005) / uSegs) * Math.PI * 2;
+      const P = knotPoint(u);
+      const P2 = knotPoint(uNext);
+      let tx = P2[0] - P[0], ty = P2[1] - P[1], tz = P2[2] - P[2];
+      const tl = Math.hypot(tx, ty, tz) || 1;
+      centers.push(P);
+      tangents.push([tx / tl, ty / tl, tz / tl]);
+    }
+
+    for (let i = 0; i < uSegs; i++) {
+      const u = (i / uSegs) * Math.PI * 2;
+      const P = centers[i];
+      const [tx, ty, tz] = tangents[i];
+
+      // Stable outward normal derived from knot center direction, orthogonalized to T
+      const px = P[0], py = P[1], pz = P[2];
+      const dot = px * tx + py * ty + pz * tz;
+      let nx = px - dot * tx, ny = py - dot * ty, nz = pz - dot * tz;
+      const nl = Math.hypot(nx, ny, nz) || 1;
+      nx /= nl; ny /= nl; nz /= nl;
+
+      // Binormal B = T x N (right-handed orthonormal basis: T x N = B)
+      let bx = ty * nz - tz * ny;
+      let by = tz * nx - tx * nz;
+      let bz = tx * ny - ty * nx;
+      const bl = Math.hypot(bx, by, bz) || 1;
+      bx /= bl; by /= bl; bz /= bl;
+
+      for (let j = 0; j < vSegs; j++) {
+        const v = (j / vSegs) * Math.PI * 2;
+        const cv = Math.cos(v), sv = Math.sin(v);
+        const rLocal = tube * (0.88 + 0.16 * Math.sin(u * 6));
+        verts.push({
+          x: P[0] + rLocal * (cv * nx + sv * bx),
+          y: P[1] + rLocal * (cv * ny + sv * by),
+          z: P[2] + rLocal * (cv * nz + sv * bz),
+          u: i / uSegs,
+          v: j / vSegs,
+        });
+      }
+    }
+
+    for (let i = 0; i < uSegs; i++) {
+      const iNext = (i + 1) % uSegs;
+      for (let j = 0; j < vSegs; j++) {
+        const jNext = (j + 1) % vSegs;
+        const a = i * vSegs + j;
+        const b = iNext * vSegs + j;
+        const c = iNext * vSegs + jNext;
+        const d = i * vSegs + jNext;
+        faces.push([a, d, c, b, i / uSegs]); // Outward-facing winding
+      }
+    }
+    return { verts, faces };
+  }
+
+  const TORUS_KNOT = buildTorusKnot(84, 16, 215, 56);
+
+  // 3C. Deterministic Fluid / Particle Pool for Act 5 & Finale
+  const pRand = mulberry32(998877);
+  const PARTICLES = Array.from({ length: 340 }, (_, i) => ({
+    angle: pRand() * Math.PI * 2,
+    speed: 260 + pRand() * 880,
+    drag: 0.9 + pRand() * 1.4,
+    size: 2.2 + pRand() * 7.5,
+    hueShift: pRand(),
+    freqX: 1 + Math.floor(pRand() * 3),
+    freqY: 2 + Math.floor(pRand() * 3),
+    phase: pRand() * Math.PI * 2,
+    orbitR: 120 + pRand() * 540,
+    color: [PAL.lime, PAL.cyan, PAL.cobalt, PAL.magenta, PAL.vermilion, PAL.bone][i % 6],
+  }));
+
+  const AMBIENT_MOTES = Array.from({ length: 64 }, () => ({
+    x: pRand() * W,
+    y: pRand() * H,
+    r: 1 + pRand() * 2.6,
+    speedY: 18 + pRand() * 44,
+    phase: pRand() * Math.PI * 2,
+    alpha: 0.15 + pRand() * 0.45,
+  }));
+
+  // =========================================================================
+  // 4. PROCEDURAL 128 BPM WEB AUDIO SYNTHESIZER (ZERO EXTERNAL ASSETS)
+  // =========================================================================
+  class ShowreelAudio {
+    constructor() {
+      this.ctx = null;
+      this.master = null;
+      this.noiseBuf = null;
+      this.enabled = false;
+      this.lastStep = -1;
+      this.stepSec = BEAT_SEC / 4; // 16th-note resolution (0.1171875s)
+      this.totalSteps = 128; // 32 beats * 4 = 128 sixteenth notes = 15.0s
+    }
+
+    init() {
+      if (this.ctx) return;
+      const AudioCtx = window.AudioContext || window.webkitAudioContext;
+      if (!AudioCtx) return;
+      this.ctx = new AudioCtx();
+      this.master = this.ctx.createGain();
+      this.master.gain.value = 0.55;
+
+      // Soft dynamics compressor so bass drops punch cleanly without clipping
+      const comp = this.ctx.createDynamicsCompressor();
+      comp.threshold.value = -14;
+      comp.knee.value = 18;
+      comp.ratio.value = 6;
+      comp.attack.value = 0.003;
+      comp.release.value = 0.12;
+
+      this.master.connect(comp);
+      comp.connect(this.ctx.destination);
+
+      // Pre-build 2s white noise buffer for snares, hi-hats, and transition whooshes
+      const len = this.ctx.sampleRate * 2;
+      this.noiseBuf = this.ctx.createBuffer(1, len, this.ctx.sampleRate);
+      const data = this.noiseBuf.getChannelData(0);
+      for (let i = 0; i < len; i++) data[i] = Math.random() * 2 - 1;
+    }
+
+    async enable() {
+      this.init();
+      if (!this.ctx) return false;
+      if (this.ctx.state === 'suspended') {
+        try { await this.ctx.resume(); } catch (_) {}
+      }
+      this.enabled = this.ctx.state === 'running';
+      return this.enabled;
+    }
+
+    setEnabled(val) {
+      if (val) {
+        this.enable();
+      } else {
+        this.enabled = false;
+      }
+    }
+
+    reset() {
+      this.lastStep = -1;
+    }
+
+    // Trigger exact beat-synced audio events as timeline advances
+    update(t, playing) {
+      if (!this.enabled || !playing || !this.ctx || this.ctx.state !== 'running') return;
+      const step = Math.floor(t / this.stepSec);
+      if (step === this.lastStep) return;
+
+      // If jumped/scrubbed more than 2 steps, resync cleanly without storming notes
+      if (step < this.lastStep || step - this.lastStep > 3) {
+        this.lastStep = step;
+        return;
+      }
+
+      for (let s = this.lastStep + 1; s <= step; s++) {
+        if (s >= 0 && s < this.totalSteps) {
+          this.triggerStep(s);
+        }
+      }
+      this.lastStep = step;
+    }
+
+    triggerStep(step) {
+      const now = this.ctx.currentTime + 0.008;
+      const beat = Math.floor(step / 4); // 0..31
+      const sub = step % 4;              // 0..3 (16th inside beat)
+
+      // --- ACT TRANSITION IMPACTS & SWOOSHES ---
+      // Major scene cuts at beats: 0, 4, 10, 16, 22, 27
+      if (sub === 0 && (beat === 4 || beat === 10 || beat === 16 || beat === 22 || beat === 27)) {
+        this.playSubImpact(now, beat === 22 ? 42 : 52, beat === 27 ? 1.1 : 0.75);
+        this.playWhoosh(now, 0.36, 320, 4200, 0.24);
+      }
+      // Pre-cut riser sweeps (2 sixteenths before cuts)
+      if (step === 14 || step === 38 || step === 62 || step === 86 || step === 106) {
+        this.playWhoosh(now, 0.24, 500, 5200, 0.16);
+      }
+
+      // --- ACT 1: COLD OPEN (Beats 0..3, steps 0..15) ---
+      if (beat < 4) {
+        if (sub === 0) {
+          this.playKick(now, 0.72);
+          this.playGlitchPing(now, [880, 1046.5, 1318.5, 1760][beat], 0.09);
+        }
+        if (sub === 2) this.playHat(now, 0.06, 0.04);
+        if (step === 12 || step === 13 || step === 14 || step === 15) {
+          this.playGlitchPing(now, 660 + (step - 12) * 240, 0.07);
+        }
+        return;
+      }
+
+      // --- ACT 6: FINALE RESOLVE (Beats 27..31, steps 108..127) ---
+      if (beat >= 27) {
+        if (step === 108) {
+          // Lush cinematic wide major-9 resolve chord (D minor9 -> F maj9 feel)
+          [146.83, 220.0, 261.63, 329.63, 440.0, 523.25].forEach((f, idx) => {
+            this.playPadTone(now + idx * 0.015, f, 2.2, 0.085);
+          });
+        }
+        if (step === 116) {
+          this.playGlitchPing(now, 1046.5, 0.12);
+          this.playGlitchPing(now + 0.08, 1318.5, 0.10);
+        }
+        return;
+      }
+
+      // --- DRIVING 128 BPM GROOVE (Beats 4..26) ---
+      // Four-on-the-floor punchy kick (except beat 25-26 montage build where it doubles!)
+      if (beat >= 25) {
+        if (sub === 0 || sub === 2) {
+          this.playKick(now, 0.72);
+          this.playGlitchPing(now, 700 + (step - 100) * 140, 0.09);
+        }
+      } else {
+        if (sub === 0) this.playKick(now, 0.85);
+        // Syncopated ghost kick
+        if ((beat % 4 === 3) && sub === 3) this.playKick(now, 0.45);
+      }
+
+      // Crisp offbeat hi-hats & 16th groove
+      if (sub === 2) {
+        this.playHat(now, 0.13, 0.075);
+      } else if (sub === 1 || sub === 3) {
+        this.playHat(now, 0.045, 0.025);
+      }
+
+      // Snare / Clap on beats 5, 7, 9, 11, 13, 15, 17, 19, 21, 23
+      if (beat % 2 === 1 && sub === 0 && beat < 25) {
+        this.playClap(now, 0.24);
+      }
+
+      // Rolling bassline (D minor / F / G / A electronic progression)
+      const bassRoots = [73.42, 73.42, 87.31, 98.0, 65.41, 73.42];
+      const barIdx = Math.floor((beat - 4) / 4);
+      const root = bassRoots[barIdx % bassRoots.length];
+      if (sub === 0 || sub === 2 || sub === 3) {
+        const oct = sub === 2 ? 2 : 1;
+        this.playBass(now, root * oct, sub === 3 ? 0.08 : 0.13, 0.22);
+      }
+
+      // Melodic arpeggio shimmer (changes texture per Act)
+      const arpScale = [293.66, 349.23, 440.0, 523.25, 587.33, 659.25, 880.0];
+      if (beat >= 10 && beat < 16) {
+        // Act 3: Crystalline 3D synth arps
+        if (sub === 0 || sub === 2) {
+          const note = arpScale[(step * 3) % arpScale.length];
+          this.playPluck(now, note, 0.18, 0.11);
+        }
+      } else if (beat >= 16 && beat < 22) {
+        // Act 4: Tactile UI micro-clicks & bright chords
+        if (sub === 0 || sub === 3) {
+          const note = arpScale[(step * 2 + 1) % arpScale.length] * 1.5;
+          this.playGlitchPing(now, note, 0.065);
+        }
+        if (step === 64 || step === 72 || step === 80) {
+          [293.66, 349.23, 440.0, 523.25].forEach(f => this.playPadTone(now, f, 0.75, 0.055));
+        }
+      } else if (beat >= 22 && beat < 25) {
+        // Act 5: Lush euphoric supersaw chord stabs
+        if (sub === 0) {
+          [293.66, 440.0, 523.25, 659.25].forEach(f => this.playPadTone(now, f, 0.42, 0.07));
+        }
+      } else if (beat >= 4 && beat < 10) {
+        // Act 2: Kinetic typography stabs
+        if (step === 16 || step === 22 || step === 28 || step === 34) {
+          this.playPluck(now, 587.33, 0.14, 0.14);
+          this.playPluck(now, 880.0, 0.14, 0.09);
+        }
+      }
+    }
+
+    playKick(time, gainAmt = 0.8) {
+      const osc = this.ctx.createOscillator();
+      const gain = this.ctx.createGain();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(155, time);
+      osc.frequency.exponentialRampToValueAtTime(42, time + 0.085);
+      osc.frequency.exponentialRampToValueAtTime(28, time + 0.22);
+
+      gain.gain.setValueAtTime(gainAmt, time);
+      gain.gain.exponentialRampToValueAtTime(0.001, time + 0.24);
+
+      osc.connect(gain);
+      gain.connect(this.master);
+      osc.start(time);
+      osc.stop(time + 0.26);
+    }
+
+    playSubImpact(time, freq = 48, dur = 0.85) {
+      const osc = this.ctx.createOscillator();
+      const gain = this.ctx.createGain();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(freq * 2.4, time);
+      osc.frequency.exponentialRampToValueAtTime(freq, time + 0.14);
+      osc.frequency.exponentialRampToValueAtTime(freq * 0.65, time + dur);
+
+      gain.gain.setValueAtTime(0.75, time);
+      gain.gain.exponentialRampToValueAtTime(0.001, time + dur);
+
+      osc.connect(gain);
+      gain.connect(this.master);
+      osc.start(time);
+      osc.stop(time + dur + 0.02);
+    }
+
+    playBass(time, freq, dur = 0.12, vol = 0.2) {
+      const osc = this.ctx.createOscillator();
+      const filter = this.ctx.createBiquadFilter();
+      const gain = this.ctx.createGain();
+
+      osc.type = 'sawtooth';
+      osc.frequency.setValueAtTime(freq, time);
+
+      filter.type = 'lowpass';
+      filter.frequency.setValueAtTime(920, time);
+      filter.frequency.exponentialRampToValueAtTime(180, time + dur);
+      filter.Q.value = 3.5;
+
+      gain.gain.setValueAtTime(vol, time);
+      gain.gain.exponentialRampToValueAtTime(0.001, time + dur);
+
+      osc.connect(filter);
+      filter.connect(gain);
+      gain.connect(this.master);
+      osc.start(time);
+      osc.stop(time + dur + 0.02);
+    }
+
+    playHat(time, vol = 0.1, dur = 0.05) {
+      const src = this.ctx.createBufferSource();
+      src.buffer = this.noiseBuf;
+      const hp = this.ctx.createBiquadFilter();
+      hp.type = 'highpass';
+      hp.frequency.value = 7800;
+
+      const gain = this.ctx.createGain();
+      gain.gain.setValueAtTime(vol, time);
+      gain.gain.exponentialRampToValueAtTime(0.001, time + dur);
+
+      src.connect(hp);
+      hp.connect(gain);
+      gain.connect(this.master);
+      src.start(time);
+      src.stop(time + dur + 0.01);
+    }
+
+    playClap(time, vol = 0.22) {
+      const src = this.ctx.createBufferSource();
+      src.buffer = this.noiseBuf;
+      const bp = this.ctx.createBiquadFilter();
+      bp.type = 'bandpass';
+      bp.frequency.value = 1850;
+      bp.Q.value = 1.4;
+
+      const gain = this.ctx.createGain();
+      gain.gain.setValueAtTime(vol, time);
+      gain.gain.exponentialRampToValueAtTime(0.001, time + 0.15);
+
+      src.connect(bp);
+      bp.connect(gain);
+      gain.connect(this.master);
+      src.start(time);
+      src.stop(time + 0.16);
+    }
+
+    playWhoosh(time, dur = 0.3, fStart = 300, fEnd = 4500, vol = 0.2) {
+      const src = this.ctx.createBufferSource();
+      src.buffer = this.noiseBuf;
+      const bp = this.ctx.createBiquadFilter();
+      bp.type = 'bandpass';
+      bp.frequency.setValueAtTime(fStart, time);
+      bp.frequency.exponentialRampToValueAtTime(fEnd, time + dur * 0.7);
+      bp.frequency.exponentialRampToValueAtTime(600, time + dur);
+      bp.Q.value = 2.2;
+
+      const gain = this.ctx.createGain();
+      gain.gain.setValueAtTime(0.001, time);
+      gain.gain.linearRampToValueAtTime(vol, time + dur * 0.45);
+      gain.gain.exponentialRampToValueAtTime(0.001, time + dur);
+
+      src.connect(bp);
+      bp.connect(gain);
+      gain.connect(this.master);
+      src.start(time);
+      src.stop(time + dur + 0.02);
+    }
+
+    playPluck(time, freq, dur = 0.16, vol = 0.12) {
+      const osc = this.ctx.createOscillator();
+      const filter = this.ctx.createBiquadFilter();
+      const gain = this.ctx.createGain();
+      osc.type = 'triangle';
+      osc.frequency.setValueAtTime(freq, time);
+      filter.type = 'lowpass';
+      filter.frequency.setValueAtTime(3400, time);
+      filter.frequency.exponentialRampToValueAtTime(420, time + dur);
+      gain.gain.setValueAtTime(vol, time);
+      gain.gain.exponentialRampToValueAtTime(0.001, time + dur);
+      osc.connect(filter);
+      filter.connect(gain);
+      gain.connect(this.master);
+      osc.start(time);
+      osc.stop(time + dur + 0.02);
+    }
+
+    playGlitchPing(time, freq, vol = 0.08) {
+      const osc = this.ctx.createOscillator();
+      const gain = this.ctx.createGain();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(freq, time);
+      osc.frequency.exponentialRampToValueAtTime(freq * 1.15, time + 0.04);
+      gain.gain.setValueAtTime(vol, time);
+      gain.gain.exponentialRampToValueAtTime(0.001, time + 0.075);
+      osc.connect(gain);
+      gain.connect(this.master);
+      osc.start(time);
+      osc.stop(time + 0.09);
+    }
+
+    playPadTone(time, freq, dur = 1.6, vol = 0.07) {
+      const osc = this.ctx.createOscillator();
+      const osc2 = this.ctx.createOscillator();
+      const filter = this.ctx.createBiquadFilter();
+      const gain = this.ctx.createGain();
+      osc.type = 'sawtooth';
+      osc2.type = 'triangle';
+      osc.frequency.setValueAtTime(freq, time);
+      osc2.frequency.setValueAtTime(freq * 1.005, time); // lush micro-detune
+
+      filter.type = 'lowpass';
+      filter.frequency.setValueAtTime(2400, time);
+      filter.frequency.exponentialRampToValueAtTime(650, time + dur);
+
+      gain.gain.setValueAtTime(0.001, time);
+      gain.gain.linearRampToValueAtTime(vol, time + 0.06);
+      gain.gain.exponentialRampToValueAtTime(0.001, time + dur);
+
+      osc.connect(filter);
+      osc2.connect(filter);
+      filter.connect(gain);
+      gain.connect(this.master);
+      osc.start(time);
+      osc2.start(time);
+      osc.stop(time + dur + 0.03);
+      osc2.stop(time + dur + 0.03);
+    }
+  }
+
+  const audio = new ShowreelAudio();
+
+  // =========================================================================
+  // 5. SCENE RENDERERS (ALL 6 ACTS IN 1920x1080 COORDINATE SPACE)
+  // =========================================================================
+
+  // Shared Cinema Registration Marks & Viewfinder Telemetry
+  function drawBroadcastChrome(ctx, t, darkBg = true, actLabel = 'ACT 01') {
+    const fg = darkBg ? 'rgba(244,242,236,0.52)' : 'rgba(14,16,23,0.58)';
+    const accent = darkBg ? PAL.lime : PAL.vermilion;
+    ctx.save();
+    ctx.strokeStyle = fg;
+    ctx.fillStyle = fg;
+    ctx.lineWidth = 2;
+
+    // Corner crop brackets
+    const m = 42, len = 26;
+    const corners = [
+      [m, m, 1, 1],
+      [W - m, m, -1, 1],
+      [m, H - m, 1, -1],
+      [W - m, H - m, -1, -1],
+    ];
+    for (const [cx, cy, sx, sy] of corners) {
+      ctx.beginPath();
+      ctx.moveTo(cx, cy + sy * len);
+      ctx.lineTo(cx, cy);
+      ctx.lineTo(cx + sx * len, cy);
+      ctx.stroke();
+    }
+
+    // Top-left live REC indicator & metadata
+    ctx.font = '600 17px "SF Mono", "JetBrains Mono", ui-monospace, monospace';
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'middle';
+    const blink = Math.floor(t * 4) % 2 === 0;
+    ctx.fillStyle = blink ? accent : fg;
+    ctx.beginPath();
+    ctx.arc(88, 62, 5.5, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.fillStyle = fg;
+    ctx.fillText(`REC  //  REEL ’26  //  ${actLabel}`, 106, 63);
+
+    // Top-right frame counter & BPM sync
+    const frameNum = String(Math.floor(t * 60)).padStart(3, '0');
+    const secStr = t.toFixed(2).padStart(5, '0');
+    ctx.textAlign = 'right';
+    ctx.fillText(`60FPS  ·  128BPM  ·  F:${frameNum}  ·  ${secStr}S`, W - 84, 63);
+
+    // Subtle right-edge beat meter
+    const pulse = beatPulse(t, 1, 6);
+    const barH = 140;
+    const bx = W - 54;
+    const by = H * 0.5 - barH * 0.5;
+    ctx.fillStyle = darkBg ? 'rgba(255,255,255,0.12)' : 'rgba(14,16,23,0.14)';
+    ctx.fillRect(bx, by, 4, barH);
+    ctx.fillStyle = accent;
+    const fillH = barH * (0.18 + 0.82 * pulse);
+    ctx.fillRect(bx, by + barH - fillH, 4, fillH);
+    ctx.restore();
+  }
+
+  // -------------------------------------------------------------------------
+  // ACT 1: COLD OPEN & APERTURE IGNITION (0.000s - 1.875s | Beats 0-4)
+  // -------------------------------------------------------------------------
+  function renderAct1(ctx, t) {
+    const local = invLerp(0, 1.875, t);
+    const beat = t / BEAT_SEC; // 0..4
+    const pulse = beatPulse(t, 1, 7);
+
+    // Strobe flash accents on beat 2 & beat 3
+    const invertFlash = (beat >= 2.0 && beat < 2.18) || (beat >= 3.0 && beat < 3.16);
+    const bg = invertFlash ? PAL.lime : PAL.obsidian;
+    const fg = invertFlash ? PAL.obsidian : PAL.bone;
+    const hi = invertFlash ? PAL.obsidian : PAL.lime;
+
+    ctx.fillStyle = bg;
+    ctx.fillRect(0, 0, W, H);
+
+    // Expanding Swiss precision grid
+    const gridOpen = easeOutExpo(invLerp(0.0, 0.55, local));
+    ctx.save();
+    ctx.strokeStyle = invertFlash ? 'rgba(7,8,11,0.14)' : 'rgba(244,242,236,0.08)';
+    ctx.lineWidth = 1.5;
+    const cols = 12, rows = 6;
+    for (let i = 1; i < cols; i++) {
+      const x = lerp(W * 0.5, (i / cols) * W, gridOpen);
+      ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, H); ctx.stroke();
+    }
+    for (let j = 1; j < rows; j++) {
+      const y = lerp(H * 0.5, (j / rows) * H, gridOpen);
+      ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(W, y); ctx.stroke();
+    }
+    ctx.restore();
+
+    // Central Kinetic Aperture + Concentric Rings
+    ctx.save();
+    ctx.translate(W * 0.5, H * 0.5);
+
+    // Anticipation & radial zoom out into Act 2 at the end (beats 3.4 - 4.0)
+    const exitZoom = easeInExpo(invLerp(3.35, 4.0, beat));
+    const baseScale = lerp(0.72, 1.0, spring(invLerp(0, 0.55, local), 6, 12)) + pulse * 0.035 + exitZoom * 5.2;
+    ctx.scale(baseScale, baseScale);
+
+    // Rotating precision tick ring
+    const ringRot = t * 1.45 + easeInOutCubic(local) * Math.PI;
+    ctx.save();
+    ctx.rotate(ringRot);
+    const rOuter = 320;
+    for (let i = 0; i < 48; i++) {
+      const a = (i / 48) * Math.PI * 2;
+      const major = i % 4 === 0;
+      const r1 = major ? rOuter - 26 : rOuter - 12;
+      ctx.strokeStyle = major ? hi : (invertFlash ? 'rgba(7,8,11,0.35)' : 'rgba(244,242,236,0.28)');
+      ctx.lineWidth = major ? 3.5 : 1.5;
+      ctx.beginPath();
+      ctx.moveTo(Math.cos(a) * r1, Math.sin(a) * r1);
+      ctx.lineTo(Math.cos(a) * rOuter, Math.sin(a) * rOuter);
+      ctx.stroke();
+    }
+    ctx.restore();
+
+    // Counter-rotating dashed geometric orbit
+    ctx.save();
+    ctx.rotate(-ringRot * 0.7);
+    ctx.strokeStyle = invertFlash ? PAL.obsidian : PAL.cobalt;
+    ctx.lineWidth = 4;
+    ctx.setLineDash([70, 28, 16, 28]);
+    ctx.beginPath();
+    ctx.arc(0, 0, 252, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.restore();
+
+    // Geometric Shutter Blades (iris open with elastic snap)
+    const iris = easeOutElastic(invLerp(0.08, 0.72, local));
+    const bladeCount = 6;
+    ctx.save();
+    ctx.rotate(lerp(-0.5, 0.35, easeOutQuint(local)));
+    for (let i = 0; i < bladeCount; i++) {
+      const a = (i / bladeCount) * Math.PI * 2;
+      ctx.save();
+      ctx.rotate(a);
+      const offset = lerp(60, 212, iris);
+      ctx.fillStyle = i % 2 === 0 ? (invertFlash ? PAL.obsidian : PAL.bone) : hi;
+      ctx.globalAlpha = 0.92;
+      ctx.beginPath();
+      ctx.moveTo(offset, -12);
+      ctx.lineTo(offset + 44, -28);
+      ctx.lineTo(offset + 28, 26);
+      ctx.lineTo(offset, 12);
+      ctx.closePath();
+      ctx.fill();
+      ctx.restore();
+    }
+    ctx.restore();
+
+    // Rapid beat-cut kinetic words inside the aperture
+    const words = ['READY', 'MOTION', 'DESIGN', 'IMPACT'];
+    const wIdx = Math.min(3, Math.floor(beat));
+    const wordLocal = beat - Math.floor(beat);
+    const wordPop = spring(invLerp(0, 0.45, wordLocal), 7, 15);
+
+    ctx.save();
+    ctx.scale(lerp(1.32, 1.0, wordPop), lerp(0.76, 1.0, wordPop));
+    ctx.font = '900 116px "SF Pro Display", "Inter", "Helvetica Neue", sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillStyle = fg;
+    ctx.fillText(words[wIdx], 0, 4);
+
+    // Crisp sub-label
+    ctx.font = '700 20px "SF Mono", "JetBrains Mono", ui-monospace, monospace';
+    ctx.fillStyle = hi;
+    ctx.fillText(`0${wIdx + 1} // SHOWREEL SEQUENCE`, 0, 92);
+    ctx.restore();
+
+    ctx.restore();
+
+    // Radial lime wipe flash right on the exit frame into Act 2
+    if (exitZoom > 0.45) {
+      ctx.save();
+      ctx.fillStyle = PAL.bone;
+      ctx.globalAlpha = invLerp(0.45, 1.0, exitZoom);
+      ctx.fillRect(0, 0, W, H);
+      ctx.restore();
+    }
+
+    drawBroadcastChrome(ctx, t, !invertFlash, '01 IGNITION');
+  }
+
+  // -------------------------------------------------------------------------
+  // ACT 2: KINETIC TYPOGRAPHY & BEZIER MOTION LAB (1.875s - 4.6875s | Beats 4-10)
+  // -------------------------------------------------------------------------
+  function renderAct2(ctx, t) {
+    const start = 1.875, end = 4.6875;
+    const local = invLerp(start, end, t);
+    const beat = (t - start) / BEAT_SEC; // 0..6
+    const pulse = beatPulse(t, 1, 7);
+
+    // Phase A (beats 0..3): Editorial Bone + Vermilion Giant Kinetic Type
+    // Phase B (beats 3..6): Obsidian + Acid Lime Bezier Curve Motion Graph & Marquee
+    const isPhaseB = beat >= 3.0;
+
+    if (!isPhaseB) {
+      // --- PHASE A: SWISS EDITORIAL KINETIC TYPE ---
+      const pA = invLerp(0, 3.0, beat);
+      ctx.fillStyle = PAL.bone;
+      ctx.fillRect(0, 0, W, H);
+
+      // Dynamic Vermilion architectural block slamming in from left
+      const slabW = lerp(0, W * 0.42, easeOutExpo(invLerp(0.0, 0.35, pA)));
+      ctx.fillStyle = PAL.vermilion;
+      ctx.fillRect(0, 0, slabW, H);
+
+      // Animated diagonal kinetic accent stripes
+      ctx.save();
+      ctx.strokeStyle = 'rgba(14,16,23,0.08)';
+      ctx.lineWidth = 2;
+      for (let i = -4; i < 18; i++) {
+        const x = i * 140 + ((t * 110) % 140);
+        ctx.beginPath();
+        ctx.moveTo(x, 0);
+        ctx.lineTo(x - 240, H);
+        ctx.stroke();
+      }
+      ctx.restore();
+
+      // 3 Stacked Hero Kinetic Lines with per-letter spring choreography + wave shear
+      const lines = [
+        { text: 'FORM',    y: 300, delay: 0.00, align: 'left',  x: 110 },
+        { text: 'FOLLOWS', y: 548, delay: 0.14, align: 'center',x: W * 0.5 },
+        { text: 'MOTION',  y: 796, delay: 0.28, align: 'right', x: W - 110 },
+      ];
+
+      ctx.font = '900 226px "SF Pro Display", "Inter", "Helvetica Neue", sans-serif';
+      ctx.textBaseline = 'middle';
+
+      for (let li = 0; li < lines.length; li++) {
+        const ln = lines[li];
+        const chars = ln.text.split('');
+        const charWidths = chars.map(c => ctx.measureText(c).width);
+        const totalW = charWidths.reduce((a, b) => a + b, 0);
+
+        let curX = ln.align === 'left' ? ln.x : ln.align === 'right' ? ln.x - totalW : ln.x - totalW * 0.5;
+
+        // Kinetic horizontal drift on beat
+        const rowShift = Math.sin(pA * Math.PI * 2 + li * 1.4) * 28;
+        curX += rowShift;
+
+        // Masked clip box per line for razor-clean upward reveal
+        ctx.save();
+        ctx.beginPath();
+        ctx.rect(0, ln.y - 125, W, 250);
+        ctx.clip();
+
+        for (let ci = 0; ci < chars.length; ci++) {
+          const ch = chars[ci];
+          const cw = charWidths[ci];
+          const cp = invLerp(ln.delay + ci * 0.028, ln.delay + ci * 0.028 + 0.34, pA);
+          const e = easeOutBack(cp, 1.45);
+          const yOff = lerp(240, 0, e);
+          const waveY = Math.sin(t * 9.5 + ci * 0.55 + li) * 8 * smoothstep(0.25, 0.5, pA);
+          const stretchX = 1 + Math.sin(t * 7 + ci * 0.7) * 0.055;
+          const stretchY = 1 + (1 - clamp(cp)) * 0.35 + pulse * 0.03;
+
+          const cx = curX + cw * 0.5;
+          const overVermilion = cx < slabW;
+
+          ctx.save();
+          ctx.translate(cx, ln.y + yOff + waveY);
+          ctx.scale(stretchX, stretchY);
+          ctx.textAlign = 'center';
+
+          // Middle row gets hollow outline + solid fill rhythm!
+          if (li === 1) {
+            ctx.fillStyle = overVermilion ? PAL.bone : PAL.ink;
+            ctx.fillText(ch, 0, 0);
+            ctx.strokeStyle = overVermilion ? PAL.ink : PAL.vermilion;
+            ctx.lineWidth = 4;
+            ctx.strokeText(ch, 0, 0);
+          } else {
+            ctx.fillStyle = overVermilion ? PAL.bone : PAL.ink;
+            ctx.fillText(ch, 0, 0);
+          }
+          ctx.restore();
+
+          curX += cw;
+        }
+        ctx.restore();
+      }
+
+      // Kinetic badge pill slamming in top-right
+      const pillE = easeOutExpo(invLerp(0.18, 0.5, pA));
+      ctx.save();
+      ctx.translate(W - 110, 148);
+      ctx.scale(pillE, pillE);
+      roundRectPath(ctx, -330, -28, 330, 56, 28);
+      ctx.fillStyle = PAL.ink;
+      ctx.fill();
+      ctx.fillStyle = PAL.lime;
+      ctx.font = '700 20px "SF Mono", "JetBrains Mono", monospace';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText('KINETIC TYPOGRAPHY // 02', -165, 1);
+      ctx.restore();
+
+      drawBroadcastChrome(ctx, t, false, '02 KINETIC TYPE');
+    } else {
+      // --- PHASE B: BEZIER MOTION CURVE LAB & MARQUEE RIBBONS ---
+      const pB = invLerp(3.0, 6.0, beat);
+      ctx.fillStyle = PAL.obsidian;
+      ctx.fillRect(0, 0, W, H);
+
+      // Subtle glowing radial aura behind graph
+      const grad = ctx.createRadialGradient(W * 0.5, H * 0.5, 40, W * 0.5, H * 0.5, 760);
+      grad.addColorStop(0, 'rgba(210, 255, 63, 0.14)');
+      grad.addColorStop(0.5, 'rgba(45, 91, 255, 0.08)');
+      grad.addColorStop(1, 'rgba(7, 8, 11, 0)');
+      ctx.fillStyle = grad;
+      ctx.fillRect(0, 0, W, H);
+
+      // Opposing High-Speed Kinetic Marquee Ribbons (Top & Bottom)
+      const ribbonText = '  TIMING  ✦  SPACING  ✦  OVERSHOOT  ✦  ANTICIPATION  ✦  EASING  ✦  RHYTHM  ✦  CRAFT  ✦';
+      ctx.save();
+      ctx.font = '800 32px "SF Pro Display", "Inter", sans-serif';
+      ctx.textBaseline = 'middle';
+      ctx.textAlign = 'left';
+
+      // Top ribbon
+      ctx.fillStyle = PAL.lime;
+      ctx.fillRect(0, 108, W, 56);
+      ctx.fillStyle = PAL.obsidian;
+      const mText = ribbonText.repeat(3);
+      const mOffset1 = -((t * 420) % 1420);
+      ctx.fillText(mText, mOffset1, 137);
+
+      // Bottom ribbon
+      ctx.fillStyle = PAL.cobalt;
+      ctx.fillRect(0, H - 164, W, 56);
+      ctx.fillStyle = PAL.bone;
+      const mOffset2 = ((t * 360) % 1420) - 1420;
+      ctx.fillText(mText, mOffset2, H - 135);
+      ctx.restore();
+
+      // Centerpiece: Interactive-Looking Motion Designer's Bezier Easing Graph!
+      const gx = 210, gy = 230, gw = 860, gh = 600;
+      const graphIn = easeOutExpo(invLerp(0.0, 0.35, pB));
+
+      ctx.save();
+      ctx.globalAlpha = graphIn;
+
+      // Graph box & coordinate grid
+      roundRectPath(ctx, gx, gy, gw, gh, 22);
+      ctx.fillStyle = 'rgba(255,255,255,0.03)';
+      ctx.fill();
+      ctx.strokeStyle = 'rgba(255,255,255,0.16)';
+      ctx.lineWidth = 2;
+      ctx.stroke();
+
+      ctx.strokeStyle = 'rgba(255,255,255,0.06)';
+      ctx.lineWidth = 1.5;
+      for (let i = 1; i < 8; i++) {
+        const x = gx + (gw * i) / 8;
+        ctx.beginPath(); ctx.moveTo(x, gy); ctx.lineTo(x, gy + gh); ctx.stroke();
+      }
+      for (let j = 1; j < 6; j++) {
+        const y = gy + (gh * j) / 6;
+        ctx.beginPath(); ctx.moveTo(gx, y); ctx.lineTo(gx + gw, y); ctx.stroke();
+      }
+
+      // Live animated cubic-bezier control handles (clean clearance below header)
+      const cp1x = gx + gw * (0.12 + 0.12 * Math.sin(t * 4.2));
+      const cp1y = gy + gh * (0.18 + 0.08 * Math.cos(t * 3.5));
+      const cp2x = gx + gw * (0.36 + 0.16 * Math.cos(t * 3.8));
+      const cp2y = gy + gh * (0.16 + 0.07 * Math.sin(t * 4.6));
+
+      const p0 = { x: gx + 68, y: gy + gh - 64 };
+      const p3 = { x: gx + gw - 68, y: gy + 132 };
+
+      // Tangent handle lines
+      ctx.strokeStyle = PAL.cyan;
+      ctx.lineWidth = 2.5;
+      ctx.setLineDash([8, 6]);
+      ctx.beginPath(); ctx.moveTo(p0.x, p0.y); ctx.lineTo(cp1x, cp1y); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(p3.x, p3.y); ctx.lineTo(cp2x, cp2y); ctx.stroke();
+      ctx.setLineDash([]);
+
+      // Draw progressive Neon Bezier Curve
+      const curveDraw = easeOutQuint(invLerp(0.05, 0.55, pB));
+      const steps = 64;
+      const maxStep = Math.floor(steps * curveDraw);
+
+      const evalBez = u => {
+        const m = 1 - u;
+        return {
+          x: m*m*m*p0.x + 3*m*m*u*cp1x + 3*m*u*u*cp2x + u*u*u*p3.x,
+          y: m*m*m*p0.y + 3*m*m*u*cp1y + 3*m*u*u*cp2y + u*u*u*p3.y,
+        };
+      };
+
+      // Glow stroke + crisp core
+      ctx.save();
+      ctx.shadowColor = PAL.lime;
+      ctx.shadowBlur = 24;
+      ctx.strokeStyle = PAL.lime;
+      ctx.lineWidth = 7;
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      for (let s = 0; s <= maxStep; s++) {
+        const pt = evalBez(s / steps);
+        if (s === 0) ctx.moveTo(pt.x, pt.y);
+        else ctx.lineTo(pt.x, pt.y);
+      }
+      ctx.stroke();
+      ctx.restore();
+
+      // Keyframe anchor diamonds & tangent handle circles
+      const drawDiamond = (x, y, r, color) => {
+        ctx.save();
+        ctx.translate(x, y);
+        ctx.rotate(Math.PI / 4);
+        ctx.fillStyle = color;
+        ctx.fillRect(-r, -r, r * 2, r * 2);
+        ctx.restore();
+      };
+      drawDiamond(p0.x, p0.y, 11, PAL.bone);
+      drawDiamond(p3.x, p3.y, 11, PAL.bone);
+
+      for (const h of [{ x: cp1x, y: cp1y }, { x: cp2x, y: cp2y }]) {
+        ctx.fillStyle = PAL.obsidian;
+        ctx.strokeStyle = PAL.cyan;
+        ctx.lineWidth = 4;
+        ctx.beginPath(); ctx.arc(h.x, h.y, 10, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      }
+
+      // Live playhead dot racing along the bezier curve
+      const uPlay = (pB * 1.45) % 1;
+      const playPt = evalBez(uPlay);
+      ctx.fillStyle = '#FFFFFF';
+      ctx.shadowColor = PAL.lime;
+      ctx.shadowBlur = 20;
+      ctx.beginPath(); ctx.arc(playPt.x, playPt.y, 12, 0, Math.PI * 2); ctx.fill();
+      ctx.shadowBlur = 0;
+
+      // Graph telemetry text
+      ctx.font = '700 20px "SF Mono", "JetBrains Mono", monospace';
+      ctx.fillStyle = PAL.lime;
+      ctx.textAlign = 'left';
+      ctx.fillText('SPEED GRAPH  //  CUBIC-BEZIER(0.16, 1.00, 0.30, 1.00)', gx + 28, gy + 38);
+
+      // Right Panel: Live Onion-Skin Squash & Stretch Motion Preview!
+      const rx = 1130, ry = 230, rw = 580, rh = 600;
+      roundRectPath(ctx, rx, ry, rw, rh, 22);
+      ctx.fillStyle = 'rgba(255,255,255,0.03)';
+      ctx.fill();
+      ctx.strokeStyle = 'rgba(255,255,255,0.16)';
+      ctx.lineWidth = 2;
+      ctx.stroke();
+
+      ctx.fillStyle = PAL.bone;
+      ctx.font = '800 44px "SF Pro Display", "Inter", sans-serif';
+      ctx.fillText('ZERO LINEAR', rx + 36, ry + 78);
+      ctx.fillStyle = PAL.lime;
+      ctx.fillText('KEYFRAMES.', rx + 36, ry + 132);
+
+      // Onion-skin trailing motion-path orb driven by the exact bezier curve
+      const pathY1 = ry + 510;
+      const pathY2 = ry + 240;
+      const ghosts = 7;
+      for (let g = ghosts; g >= 0; g--) {
+        const ug = clamp(uPlay - g * 0.035, 0, 1);
+        const eased = easeOutExpo(ug);
+        const bx = lerp(rx + 110, rx + rw - 110, ug);
+        const by = lerp(pathY1, pathY2, eased);
+        const vel = Math.abs(easeOutExpo(clamp(ug + 0.02)) - eased) * 28;
+        const alpha = g === 0 ? 1 : (1 - g / (ghosts + 1)) * 0.32;
+
+        ctx.save();
+        ctx.translate(bx, by);
+        ctx.rotate(-Math.atan2(vel * 2.2, 1.4) * 0.45);
+        ctx.scale(1 + vel * 0.35, 1 / (1 + vel * 0.22));
+        ctx.globalAlpha = alpha;
+        ctx.fillStyle = g === 0 ? PAL.lime : PAL.cyan;
+        ctx.beginPath();
+        ctx.arc(0, 0, 38, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      }
+
+      // Bottom caption inside right panel
+      ctx.font = '600 18px "SF Mono", "JetBrains Mono", monospace';
+      ctx.fillStyle = 'rgba(244,242,236,0.62)';
+      ctx.fillText('VELOCITY  ' + (pulse * 1240 + 380).toFixed(0) + ' PX/S', rx + 36, ry + rh - 34);
+
+      ctx.restore();
+
+      // Diagonal Venetian-Blind Slice Wipe Transition into Act 3 (beats 5.5..6.0)
+      const wipe = easeInOutExpo(invLerp(5.48, 6.0, beat));
+      if (wipe > 0) {
+        ctx.save();
+        const slices = 9;
+        const sliceW = W / slices;
+        for (let i = 0; i < slices; i++) {
+          const sw = sliceW * clamp(wipe * 1.35 - i * 0.04, 0, 1);
+          ctx.fillStyle = i % 2 === 0 ? PAL.obsidian : '#090D1A';
+          ctx.fillRect(i * sliceW, 0, sw + 2, H);
+        }
+        ctx.restore();
+      }
+
+      drawBroadcastChrome(ctx, t, true, '02 BEZIER LAB');
+    }
+  }
+
+  // -------------------------------------------------------------------------
+  // ACT 3: REAL-TIME 3D WIREFRAME-TO-SHADED SCULPTURE (4.6875s - 7.500s | Beats 10-16)
+  // -------------------------------------------------------------------------
+  function renderAct3(ctx, t) {
+    const start = 4.6875, end = 7.500;
+    const local = invLerp(start, end, t);
+    const beat = (t - start) / BEAT_SEC; // 0..6
+    const pulse = beatPulse(t, 1, 6.5);
+
+    // Deep space studio gradient
+    const bgGrad = ctx.createRadialGradient(W * 0.5, H * 0.5, 60, W * 0.5, H * 0.5, 1150);
+    bgGrad.addColorStop(0, '#101833');
+    bgGrad.addColorStop(0.55, '#070A14');
+    bgGrad.addColorStop(1, '#040508');
+    ctx.fillStyle = bgGrad;
+    ctx.fillRect(0, 0, W, H);
+
+    // Subtle 3D perspective floor grid
+    ctx.save();
+    ctx.strokeStyle = 'rgba(0, 240, 255, 0.11)';
+    ctx.lineWidth = 1.4;
+    const horizonY = H * 0.58;
+    for (let i = -10; i <= 10; i++) {
+      ctx.beginPath();
+      ctx.moveTo(W * 0.5 + i * 70, horizonY);
+      ctx.lineTo(W * 0.5 + i * 320, H + 40);
+      ctx.stroke();
+    }
+    for (let r = 0; r < 8; r++) {
+      const f = ((r / 8) + ((t * 0.65) % (1 / 8)));
+      const y = horizonY + Math.pow(f, 2.2) * (H - horizonY + 40);
+      ctx.beginPath();
+      ctx.moveTo(0, y);
+      ctx.lineTo(W, y);
+      ctx.stroke();
+    }
+    ctx.restore();
+
+    // Camera choreography:
+    // Beats 0..2: CAD Wireframe inspection
+    // Beat 2..3.2: Holographic diagonal scanline sweeps across -> turns wireframe into iridescent shaded 3D!
+    // Beats 4.5..6: Dramatic dolly zoom & concentric neon portal tunnel into Act 4
+    const scanProgress = easeInOutCubic(invLerp(1.6, 3.2, beat));
+    const scanX = lerp(-250, W + 250, scanProgress);
+    const portalZoom = easeInExpo(invLerp(4.4, 6.0, beat));
+
+    // Rotation angles
+    const rx = t * 0.88 + Math.sin(t * 1.4) * 0.25;
+    const ry = t * 1.25 + easeOutExpo(invLerp(0, 0.3, local)) * 1.4;
+    const rz = Math.sin(t * 0.7) * 0.35;
+
+    const crx = Math.cos(rx), srx = Math.sin(rx);
+    const cry = Math.cos(ry), sry = Math.sin(ry);
+    const crz = Math.cos(rz), srz = Math.sin(rz);
+
+    const fov = 940;
+    const camZ = lerp(820, 210, portalZoom) - pulse * 26;
+    const meshScale = lerp(0.55, 1.08, easeOutExpo(invLerp(0, 0.25, local))) * (1 + portalZoom * 1.1);
+
+    // Transform all vertices once
+    const transformed = new Array(TORUS_KNOT.verts.length);
+    for (let i = 0; i < TORUS_KNOT.verts.length; i++) {
+      const v = TORUS_KNOT.verts[i];
+      // Dynamic breathing displacement on beat
+      const wobble = 1 + 0.055 * Math.sin(v.u * Math.PI * 12 + t * 8) * pulse;
+      let x = v.x * meshScale * wobble;
+      let y = v.y * meshScale * wobble;
+      let z = v.z * meshScale * wobble;
+
+      // Rotate Y
+      const x1 = x * cry - z * sry;
+      const z1 = x * sry + z * cry;
+      // Rotate X
+      const y2 = y * crx - z1 * srx;
+      const z2 = y * srx + z1 * crx;
+      // Rotate Z
+      const x3 = x1 * crz - y2 * srz;
+      const y3 = x1 * srz + y2 * crz;
+
+      const zz = z2 + camZ;
+      const proj = zz > 20 ? fov / zz : fov / 20;
+      transformed[i] = {
+        x: x3, y: y3, z: z2,
+        sx: W * 0.5 + x3 * proj,
+        sy: H * 0.5 + y3 * proj,
+        proj,
+        zz,
+      };
+    }
+
+    // Build sortable face list with real Phong + Fresnel Rim Lighting
+    const drawFaces = [];
+    // Light directions (normalized)
+    const L1 = [0.55, -0.65, -0.52]; // Key light
+    const L2 = [-0.7, 0.45, -0.55];  // Rim cyan light
+
+    for (let i = 0; i < TORUS_KNOT.faces.length; i++) {
+      const [a, b, c, d, uVal] = TORUS_KNOT.faces[i];
+      const va = transformed[a], vb = transformed[b], vc = transformed[c], vd = transformed[d];
+      if (va.zz < 35 || vb.zz < 35 || vc.zz < 35 || vd.zz < 35) continue;
+
+      // 3D Face normal
+      const ux = vb.x - va.x, uy = vb.y - va.y, uz = vb.z - va.z;
+      const vx = vd.x - va.x, vy = vd.y - va.y, vz = vd.z - va.z;
+      let nx = uy * vz - uz * vy;
+      let ny = uz * vx - ux * vz;
+      let nz = ux * vy - uy * vx;
+      const nl = Math.hypot(nx, ny, nz) || 1;
+      nx /= nl; ny /= nl; nz /= nl;
+
+      const cx = (va.sx + vb.sx + vc.sx + vd.sx) * 0.25;
+      const shaded = cx < scanX;
+
+      // View-vector dot normal for exact perspective backface culling (camera at 0,0,-camZ)
+      const fcx = (va.x + vb.x + vc.x + vd.x) * 0.25;
+      const fcy = (va.y + vb.y + vc.y + vd.y) * 0.25;
+      const fcz = (va.z + vb.z + vc.z + vd.z) * 0.25;
+      const vxCam = -fcx, vyCam = -fcy, vzCam = -camZ - fcz;
+      const vLen = Math.hypot(vxCam, vyCam, vzCam) || 1;
+      const ndotv = (nx * vxCam + ny * vyCam + nz * vzCam) / vLen;
+
+      if (shaded && ndotv < -0.05) continue;
+
+      const avgZ = fcz;
+      drawFaces.push({ va, vb, vc, vd, nx, ny, nz, ndotv: Math.max(0, ndotv), avgZ, uVal, shaded, cx });
+    }
+
+    // Painter's algorithm sort (far to near)
+    drawFaces.sort((p, q) => q.avgZ - p.avgZ);
+
+    // Render faces
+    ctx.save();
+    for (let i = 0; i < drawFaces.length; i++) {
+      const f = drawFaces[i];
+      ctx.beginPath();
+      ctx.moveTo(f.va.sx, f.va.sy);
+      ctx.lineTo(f.vb.sx, f.vb.sy);
+      ctx.lineTo(f.vc.sx, f.vc.sy);
+      ctx.lineTo(f.vd.sx, f.vd.sy);
+      ctx.closePath();
+
+      if (f.shaded) {
+        // Diffuse + Specular + Iridescent Fresnel
+        const diff1 = Math.max(0, -(f.nx * L1[0] + f.ny * L1[1] + f.nz * L1[2]));
+        const diff2 = Math.max(0, -(f.nx * L2[0] + f.ny * L2[1] + f.nz * L2[2]));
+        const fresnel = Math.pow(1 - clamp(f.ndotv), 2.2);
+        const spec = Math.pow(diff1, 12) * 0.95;
+
+        const hue = (205 + f.uVal * 160 + fresnel * 85 + t * 28) % 360;
+        const sat = 80 + fresnel * 18;
+        const light = clamp(15 + diff1 * 40 + diff2 * 18 + fresnel * 28 + spec * 48, 12, 96);
+
+        ctx.fillStyle = `hsl(${hue.toFixed(1)}, ${sat.toFixed(0)}%, ${light.toFixed(1)}%)`;
+        ctx.fill();
+        ctx.strokeStyle = `hsla(${hue.toFixed(1)}, 95%, 74%, 0.24)`;
+        ctx.lineWidth = 0.85;
+        ctx.stroke();
+      } else {
+        // Crisp Holographic CAD Wireframe
+        const depthAlpha = clamp(1 - (f.avgZ + 320) / 760, 0.12, 0.85);
+        ctx.strokeStyle = `rgba(0, 240, 255, ${(depthAlpha * 0.72).toFixed(3)})`;
+        ctx.lineWidth = 1.25;
+        ctx.stroke();
+      }
+    }
+    ctx.restore();
+
+    // Holographic Scanline Beam sweeping left -> right
+    if (scanProgress > 0.01 && scanProgress < 0.99) {
+      ctx.save();
+      const beamGrad = ctx.createLinearGradient(scanX - 140, 0, scanX + 40, 0);
+      beamGrad.addColorStop(0, 'rgba(210, 255, 63, 0)');
+      beamGrad.addColorStop(0.75, 'rgba(0, 240, 255, 0.35)');
+      beamGrad.addColorStop(0.92, 'rgba(210, 255, 63, 0.95)');
+      beamGrad.addColorStop(1, 'rgba(210, 255, 63, 0)');
+      ctx.fillStyle = beamGrad;
+      ctx.fillRect(scanX - 140, 0, 180, H);
+
+      ctx.strokeStyle = '#FFFFFF';
+      ctx.lineWidth = 3;
+      ctx.beginPath(); ctx.moveTo(scanX, 0); ctx.lineTo(scanX, H); ctx.stroke();
+
+      ctx.font = '700 18px "SF Mono", monospace';
+      ctx.fillStyle = PAL.lime;
+      ctx.fillText('SHADER PASS // OCTANE IRIDESCENT', scanX + 18, 140);
+      ctx.restore();
+    }
+
+    // Orbiting 3D HUD Callout Annotations anchored to live projected vertices
+    const calloutIndices = [42, 310, 680];
+    const calloutLabels = ['PROC_MESH // 1064 QUADS', 'FRESNEL_RIM // 60FPS', 'C4D_SPEC // REALTIME'];
+    ctx.save();
+    ctx.font = '600 16px "SF Mono", monospace';
+    for (let c = 0; c < calloutIndices.length; c++) {
+      const v = transformed[calloutIndices[c]];
+      if (!v || v.zz < 120) continue;
+      const side = v.sx > W * 0.5 ? 1 : -1;
+      const tx = v.sx + side * 145;
+      const ty = v.sy + (c - 1) * 75;
+
+      ctx.strokeStyle = 'rgba(210, 255, 63, 0.65)';
+      ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      ctx.moveTo(v.sx, v.sy);
+      ctx.lineTo(v.sx + side * 42, ty);
+      ctx.lineTo(tx, ty);
+      ctx.stroke();
+
+      ctx.fillStyle = PAL.lime;
+      ctx.beginPath(); ctx.arc(v.sx, v.sy, 4.5, 0, Math.PI * 2); ctx.fill();
+
+      ctx.textAlign = side > 0 ? 'left' : 'right';
+      ctx.fillStyle = PAL.bone;
+      ctx.fillText(calloutLabels[c], tx + side * 10, ty + 5);
+    }
+    ctx.restore();
+
+    // Bold Editorial Overlay Headline in Bottom-Left
+    const titleE = easeOutExpo(invLerp(0.05, 0.35, local));
+    ctx.save();
+    ctx.globalAlpha = titleE * (1 - portalZoom);
+    ctx.translate(96, H - 155 + (1 - titleE) * 50);
+    ctx.font = '900 78px "SF Pro Display", "Inter", sans-serif';
+    ctx.fillStyle = PAL.bone;
+    ctx.fillText('3D & PROCEDURAL', 0, 0);
+    ctx.font = '600 22px "SF Mono", monospace';
+    ctx.fillStyle = PAL.cyan;
+    ctx.fillText('REAL-TIME PROJECTION  ·  SHADERS  ·  CAMERA CHOREOGRAPHY', 4, 46);
+    ctx.restore();
+
+    // Concentric Neon Portal Rings during zoom transition (beats 4.4..6.0)
+    if (portalZoom > 0.02) {
+      ctx.save();
+      ctx.translate(W * 0.5, H * 0.5);
+      for (let i = 0; i < 6; i++) {
+        const ringT = clamp(portalZoom * 1.6 - i * 0.12, 0, 1);
+        const rad = easeInExpo(ringT) * 1450;
+        ctx.strokeStyle = i % 2 === 0 ? PAL.cyan : PAL.lime;
+        ctx.lineWidth = lerp(2, 22, ringT);
+        ctx.globalAlpha = (1 - ringT * 0.45) * smoothstep(0, 0.25, portalZoom);
+        ctx.beginPath();
+        ctx.arc(0, 0, rad, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+      // Clean flash cut into Act 4
+      if (portalZoom > 0.78) {
+        ctx.fillStyle = '#090B12';
+        ctx.globalAlpha = invLerp(0.78, 1.0, portalZoom);
+        ctx.fillRect(-W * 0.5, -H * 0.5, W, H);
+      }
+      ctx.restore();
+    }
+
+    drawBroadcastChrome(ctx, t, true, '03 3D SCULPTURE');
+  }
+
+  // -------------------------------------------------------------------------
+  // ACT 4: UI / PRODUCT MOTION & DATA VISUALIZATION (7.500s - 10.3125s | Beats 16-22)
+  // -------------------------------------------------------------------------
+  function renderAct4(ctx, t) {
+    const start = 7.500, end = 10.3125;
+    const local = invLerp(start, end, t);
+    const beat = (t - start) / BEAT_SEC; // 0..6
+    const pulse = beatPulse(t, 1, 7);
+
+    // Sleek Product Studio Dark Slate Background
+    const bgGrad = ctx.createLinearGradient(0, 0, W, H);
+    bgGrad.addColorStop(0, '#080B14');
+    bgGrad.addColorStop(0.5, '#0C1224');
+    bgGrad.addColorStop(1, '#070911');
+    ctx.fillStyle = bgGrad;
+    ctx.fillRect(0, 0, W, H);
+
+    // Subtle glowing orb accents in background
+    const glow1 = ctx.createRadialGradient(480, 320, 10, 480, 320, 520);
+    glow1.addColorStop(0, 'rgba(45, 91, 255, 0.28)');
+    glow1.addColorStop(1, 'rgba(45, 91, 255, 0)');
+    ctx.fillStyle = glow1;
+    ctx.fillRect(0, 0, W, H);
+
+    const glow2 = ctx.createRadialGradient(1480, 740, 10, 1480, 740, 500);
+    glow2.addColorStop(0, 'rgba(210, 255, 63, 0.16)');
+    glow2.addColorStop(1, 'rgba(210, 255, 63, 0)');
+    ctx.fillStyle = glow2;
+    ctx.fillRect(0, 0, W, H);
+
+    // Collapse to luminous center orb at the end (beats 5.15..6.0)
+    const collapse = easeInBack(invLerp(5.1, 5.95, beat), 1.4);
+
+    // Subtle 2.5D floating camera tilt
+    ctx.save();
+    ctx.translate(W * 0.5, H * 0.5);
+    const globalScale = lerp(1.0, 0.04, clamp(collapse));
+    const tiltAngle = Math.sin(t * 1.8) * 0.014;
+    ctx.rotate(tiltAngle);
+    ctx.scale(globalScale, globalScale);
+    ctx.translate(-W * 0.5, -H * 0.5);
+
+    // Helper for sleek glassmorphic bento cards
+    const drawGlassCard = (x, y, w, h, progress, accentColor = 'rgba(255,255,255,0.16)') => {
+      const e = easeOutBack(progress, 1.18);
+      const dy = lerp(95, 0, e);
+      ctx.save();
+      ctx.textAlign = 'left';
+      ctx.textBaseline = 'alphabetic';
+      ctx.globalAlpha = clamp(progress * 1.6);
+      ctx.translate(x + w * 0.5, y + h * 0.5 + dy);
+      ctx.scale(lerp(0.88, 1, e), lerp(0.88, 1, e));
+      ctx.translate(-w * 0.5, -h * 0.5);
+
+      // Card fill & border
+      roundRectPath(ctx, 0, 0, w, h, 26);
+      const cardBg = ctx.createLinearGradient(0, 0, w, h);
+      cardBg.addColorStop(0, 'rgba(255, 255, 255, 0.085)');
+      cardBg.addColorStop(1, 'rgba(255, 255, 255, 0.025)');
+      ctx.fillStyle = cardBg;
+      ctx.fill();
+
+      ctx.strokeStyle = accentColor;
+      ctx.lineWidth = 2;
+      ctx.stroke();
+      return { w, h };
+    };
+
+    // --- HEADER BAR ---
+    const hdrE = easeOutExpo(invLerp(0.0, 0.35, beat));
+    ctx.save();
+    ctx.globalAlpha = hdrE;
+    ctx.font = '800 54px "SF Pro Display", "Inter", sans-serif';
+    ctx.fillStyle = PAL.bone;
+    ctx.fillText('UI CHOREOGRAPHY & DATA SYSTEMS', 110, 148 + (1 - hdrE) * 28);
+    ctx.font = '600 18px "SF Mono", monospace';
+    ctx.fillStyle = PAL.lime;
+    ctx.fillText('MICRO-INTERACTIONS  //  LIVE TELEMETRY  //  DESIGN SYSTEMS', 112, 186 + (1 - hdrE) * 28);
+    ctx.restore();
+
+    // --- CARD 1 (TOP-LEFT): LIVE AUDIO SPECTRUM & REAL-TIME WAVEFORM ---
+    {
+      const p = invLerp(0.1, 1.0, beat);
+      const { w, h } = drawGlassCard(110, 228, 760, 355, p, 'rgba(0, 240, 255, 0.32)');
+
+      ctx.font = '700 18px "SF Mono", monospace';
+      ctx.fillStyle = PAL.cyan;
+      ctx.fillText('AUDIO-REACTIVE SPECTRUM // 128 BPM', 34, 44);
+
+      // Live badge
+      roundRectPath(ctx, w - 122, 22, 90, 30, 15);
+      ctx.fillStyle = 'rgba(210,255,63,0.16)';
+      ctx.fill();
+      ctx.fillStyle = PAL.lime;
+      ctx.font = '700 14px "SF Mono", monospace';
+      ctx.textAlign = 'center';
+      ctx.fillText('● LIVE', w - 77, 42);
+      ctx.textAlign = 'left';
+
+      // 28 Dancing equalizer bars
+      const bars = 28;
+      const bw = 15, gap = 9.5;
+      const startX = 36, baseY = h - 42;
+      for (let i = 0; i < bars; i++) {
+        const wave = 0.35 + 0.65 * Math.abs(Math.sin(t * 7.5 + i * 0.42) * Math.cos(t * 3.1 - i * 0.25));
+        const bh = (40 + wave * 185) * (0.78 + 0.26 * pulse) * easeOutExpo(invLerp(0.15 + i * 0.015, 0.75 + i * 0.015, beat));
+        const bx = startX + i * (bw + gap);
+        const barGrad = ctx.createLinearGradient(0, baseY - bh, 0, baseY);
+        barGrad.addColorStop(0, PAL.lime);
+        barGrad.addColorStop(0.5, PAL.cyan);
+        barGrad.addColorStop(1, PAL.cobalt);
+        roundRectPath(ctx, bx, baseY - bh, bw, bh, 7);
+        ctx.fillStyle = barGrad;
+        ctx.fill();
+      }
+
+      // Smooth glowing spline wave overlay
+      ctx.beginPath();
+      for (let x = 36; x <= w - 36; x += 12) {
+        const nx = (x - 36) / (w - 72);
+        const wy = 160 + Math.sin(nx * 10 + t * 9) * 32 * Math.sin(nx * Math.PI) + Math.cos(nx * 18 - t * 6) * 12;
+        if (x === 36) ctx.moveTo(x, wy); else ctx.lineTo(x, wy);
+      }
+      ctx.strokeStyle = 'rgba(255, 255, 255, 0.85)';
+      ctx.lineWidth = 3;
+      ctx.stroke();
+
+      ctx.restore();
+    }
+
+    // --- CARD 2 (TOP-CENTER): RADIAL PERFORMANCE GAUGE ---
+    {
+      const p = invLerp(0.35, 1.25, beat);
+      const { w, h } = drawGlassCard(900, 228, 430, 355, p, 'rgba(210, 255, 63, 0.35)');
+
+      ctx.font = '700 17px "SF Mono", monospace';
+      ctx.fillStyle = 'rgba(244,242,236,0.68)';
+      ctx.fillText('RENDER EFFICIENCY', 32, 44);
+
+      const cx = w * 0.5, cy = h * 0.56, r = 104;
+      const pct = easeOutExpo(invLerp(0.4, 2.4, beat)) * 0.994;
+
+      // Track circle
+      ctx.strokeStyle = 'rgba(255,255,255,0.10)';
+      ctx.lineWidth = 20;
+      ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI * 2); ctx.stroke();
+
+      // Animated active arc
+      const arcGrad = ctx.createLinearGradient(cx - r, cy - r, cx + r, cy + r);
+      arcGrad.addColorStop(0, PAL.cobalt);
+      arcGrad.addColorStop(0.55, PAL.cyan);
+      arcGrad.addColorStop(1, PAL.lime);
+      ctx.strokeStyle = arcGrad;
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.arc(cx, cy, r, -Math.PI * 0.5, -Math.PI * 0.5 + Math.PI * 2 * pct);
+      ctx.stroke();
+
+      // Numeric readout
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.font = '900 54px "SF Pro Display", "Inter", sans-serif';
+      ctx.fillStyle = PAL.bone;
+      ctx.fillText((pct * 100).toFixed(1) + '%', cx, cy - 4);
+      ctx.font = '700 16px "SF Mono", monospace';
+      ctx.fillStyle = PAL.lime;
+      ctx.fillText('60.0 FPS LOCKED', cx, cy + 40);
+      ctx.restore();
+    }
+
+    // --- CARD 3 (TOP-RIGHT): TACTILE MICRO-INTERACTIONS & TOGGLES ---
+    {
+      const p = invLerp(0.6, 1.5, beat);
+      const { w } = drawGlassCard(1360, 228, 450, 355, p, 'rgba(45, 91, 255, 0.42)');
+
+      ctx.font = '700 17px "SF Mono", monospace';
+      ctx.fillStyle = PAL.bone;
+      ctx.fillText('INTERACTIVE CONTROLS', 32, 44);
+
+      const toggles = [
+        { label: 'SPRING PHYSICS',  onAt: 1.0, color: PAL.lime },
+        { label: 'MOTION BLUR',     onAt: 1.8, color: PAL.cyan },
+        { label: '128 BPM SYNC',    onAt: 2.6, color: PAL.cobalt },
+        { label: 'CHROMATIC BLOOM', onAt: 3.4, color: PAL.magenta },
+      ];
+
+      for (let i = 0; i < toggles.length; i++) {
+        const tg = toggles[i];
+        const ty = 92 + i * 64;
+        const on = easeOutBack(invLerp(tg.onAt, tg.onAt + 0.45, beat), 1.3);
+
+        ctx.font = '600 17px "SF Mono", monospace';
+        ctx.fillStyle = on > 0.5 ? PAL.bone : 'rgba(244,242,236,0.45)';
+        ctx.textAlign = 'left';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(tg.label, 32, ty + 18);
+
+        // Toggle pill
+        const px = w - 108, py = ty;
+        roundRectPath(ctx, px, py, 74, 36, 18);
+        ctx.fillStyle = on > 0.35 ? tg.color : 'rgba(255,255,255,0.14)';
+        ctx.fill();
+
+        // Thumb
+        const thumbX = lerp(px + 18, px + 56, clamp(on));
+        ctx.fillStyle = '#07080B';
+        ctx.beginPath();
+        ctx.arc(thumbX, py + 18, 13, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.restore();
+    }
+
+    // --- CARD 4 (BOTTOM FULL-WIDTH): AFTER EFFECTS STYLE KEYFRAME TIMELINE ---
+    {
+      const p = invLerp(0.85, 1.75, beat);
+      const { w, h } = drawGlassCard(110, 616, 1700, 345, p, 'rgba(255,255,255,0.18)');
+
+      ctx.font = '700 18px "SF Mono", monospace';
+      ctx.fillStyle = PAL.bone;
+      ctx.fillText('MASTER COMPOSITION TIMELINE  //  MOTION_REEL_2026.AEP', 34, 42);
+
+      // Track rows
+      const tracks = [
+        { name: 'CAM_DOLLY_RIG',   color: PAL.cobalt,    keys: [0.08, 0.32, 0.64, 0.90] },
+        { name: 'HERO_TYPO_SCALE', color: PAL.lime,      keys: [0.14, 0.42, 0.72, 0.94] },
+        { name: '3D_SHADER_SWEEP', color: PAL.cyan,      keys: [0.22, 0.50, 0.78] },
+        { name: 'FLUID_EMITTER',   color: PAL.vermilion, keys: [0.18, 0.46, 0.68, 0.88] },
+      ];
+
+      const labelW = 290;
+      const trackX = labelW + 24;
+      const trackW = w - trackX - 36;
+
+      for (let i = 0; i < tracks.length; i++) {
+        const tr = tracks[i];
+        const ry = 84 + i * 62;
+
+        // Track background strip
+        roundRectPath(ctx, 28, ry, w - 56, 46, 10);
+        ctx.fillStyle = 'rgba(255,255,255,0.035)';
+        ctx.fill();
+
+        // Layer color tag
+        roundRectPath(ctx, 36, ry + 8, 8, 30, 4);
+        ctx.fillStyle = tr.color;
+        ctx.fill();
+
+        ctx.font = '600 16px "SF Mono", monospace';
+        ctx.fillStyle = 'rgba(244,242,236,0.82)';
+        ctx.textAlign = 'left';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(tr.name, 58, ry + 23);
+
+        // Clip bar between first and last keyframe
+        const kStart = trackX + tr.keys[0] * trackW;
+        const kEnd = trackX + tr.keys[tr.keys.length - 1] * trackW;
+        roundRectPath(ctx, kStart, ry + 11, kEnd - kStart, 24, 6);
+        ctx.fillStyle = tr.color;
+        ctx.globalAlpha = 0.22;
+        ctx.fill();
+        ctx.globalAlpha = 1;
+
+        // Animated diamond keyframes
+        for (const k of tr.keys) {
+          const kx = trackX + k * trackW;
+          const active = Math.abs(local - k) < 0.08;
+          ctx.save();
+          ctx.translate(kx, ry + 23);
+          ctx.rotate(Math.PI / 4);
+          const sz = active ? 10 : 7;
+          ctx.fillStyle = active ? '#FFFFFF' : tr.color;
+          ctx.fillRect(-sz, -sz, sz * 2, sz * 2);
+          ctx.restore();
+        }
+      }
+
+      // Sweeping vertical crimson/lime playhead across timeline
+      const phX = trackX + clamp(invLerp(0.4, 5.2, beat)) * trackW;
+      ctx.strokeStyle = PAL.lime;
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.moveTo(phX, 66);
+      ctx.lineTo(phX, h - 22);
+      ctx.stroke();
+
+      // Playhead cap triangle
+      ctx.fillStyle = PAL.lime;
+      ctx.beginPath();
+      ctx.moveTo(phX - 10, 62);
+      ctx.lineTo(phX + 10, 62);
+      ctx.lineTo(phX, 76);
+      ctx.closePath();
+      ctx.fill();
+
+      ctx.restore();
+    }
+
+    ctx.restore(); // End 2.5D card stage
+
+    // Luminous Orb Core forming during collapse into Act 5 detonation!
+    if (collapse > 0.05) {
+      const orbR = lerp(0, 74, smoothstep(0.1, 0.9, collapse));
+      ctx.save();
+      const orbGrad = ctx.createRadialGradient(W * 0.5, H * 0.5, 4, W * 0.5, H * 0.5, orbR * 3.5);
+      orbGrad.addColorStop(0, '#FFFFFF');
+      orbGrad.addColorStop(0.28, PAL.lime);
+      orbGrad.addColorStop(0.6, 'rgba(0, 240, 255, 0.45)');
+      orbGrad.addColorStop(1, 'rgba(0, 240, 255, 0)');
+      ctx.fillStyle = orbGrad;
+      ctx.beginPath();
+      ctx.arc(W * 0.5, H * 0.5, orbR * 3.5, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
+
+    drawBroadcastChrome(ctx, t, true, '04 UI & DATA');
+  }
+
+  // -------------------------------------------------------------------------
+  // ACT 5: LIQUID CHROME RIBBONS, PARTICLE BURST & RAPID MONTAGE (10.3125s - 12.65625s | Beats 22-27)
+  // -------------------------------------------------------------------------
+  function renderAct5(ctx, t) {
+    const start = 10.3125, end = 12.65625;
+    const beat = (t - start) / BEAT_SEC; // 0..5
+    const pulse = beatPulse(t, 1, 6.5);
+
+    // Beats 0..3: Euphoric Liquid Ribbons + 340-Particle Supernova Burst
+    // Beats 3..5: High-Energy 8-Frame Showreel Flash Montage!
+    if (beat < 3.0) {
+      const p = beat / 3.0; // 0..1
+
+      ctx.fillStyle = PAL.obsidian;
+      ctx.fillRect(0, 0, W, H);
+
+      // Impact Flash on Beat 0 (detonation)
+      const flash = Math.exp(-beat * 9.5);
+      if (flash > 0.02) {
+        ctx.fillStyle = `rgba(210, 255, 63, ${(flash * 0.65).toFixed(3)})`;
+        ctx.fillRect(0, 0, W, H);
+      }
+
+      // Expanding Beat Shockwave Rings
+      ctx.save();
+      ctx.translate(W * 0.5, H * 0.5);
+      for (let r = 0; r < 3; r++) {
+        const rp = clamp((beat - r * 0.9) * 0.85, 0, 1);
+        if (rp <= 0 || rp >= 1) continue;
+        const rad = easeOutExpo(rp) * 1100;
+        ctx.strokeStyle = [PAL.lime, PAL.cyan, PAL.magenta][r];
+        ctx.lineWidth = lerp(18, 1.5, rp);
+        ctx.globalAlpha = (1 - rp) * 0.7;
+        ctx.beginPath();
+        ctx.arc(0, 0, rad, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+      ctx.restore();
+
+      // Interweaving Liquid Chrome / Iridescent Bezier Ribbons (Lissajous Flow)
+      ctx.save();
+      ctx.globalCompositeOperation = 'lighter';
+      const ribbonCount = 5;
+      const ribbonColors = [PAL.cobalt, PAL.cyan, PAL.lime, PAL.magenta, PAL.vermilion];
+      for (let r = 0; r < ribbonCount; r++) {
+        ctx.beginPath();
+        const segs = 90;
+        for (let s = 0; s <= segs; s++) {
+          const u = s / segs;
+          const phase = t * 2.6 + r * 1.15 - u * 2.2;
+          const ampX = 760 * (0.65 + 0.35 * Math.sin(r + t));
+          const ampY = 390 * (0.7 + 0.3 * Math.cos(r * 1.3 + t * 1.2));
+          const x = W * 0.5 + Math.sin(phase * 1.5 + r) * ampX * Math.sin(u * Math.PI);
+          const y = H * 0.5 + Math.sin(phase * 2.2 + r * 0.8) * ampY + Math.cos(u * 6 + t * 4) * 55;
+          if (s === 0) ctx.moveTo(x, y);
+          else ctx.lineTo(x, y);
+        }
+        ctx.strokeStyle = ribbonColors[r];
+        ctx.lineWidth = 22 + Math.sin(t * 6 + r) * 10 + pulse * 14;
+        ctx.lineCap = 'round';
+        ctx.globalAlpha = 0.42;
+        ctx.stroke();
+
+        // Bright white specular filament core
+        ctx.strokeStyle = '#FFFFFF';
+        ctx.lineWidth = 3.5;
+        ctx.globalAlpha = 0.7;
+        ctx.stroke();
+      }
+      ctx.restore();
+
+      // 340 Deterministic Curl-Flow Supernova Particles with Velocity Trails
+      ctx.save();
+      const dtBurst = t - start;
+      for (let i = 0; i < PARTICLES.length; i++) {
+        const pt = PARTICLES[i];
+        const easeDist = (1 - Math.exp(-dtBurst * 2.4)) * pt.speed;
+        const swirl = dtBurst * 1.7 + pt.phase;
+        const px = W * 0.5 + Math.cos(pt.angle + swirl * 0.35) * easeDist + Math.sin(swirl * pt.freqX) * 85;
+        const py = H * 0.5 + Math.sin(pt.angle + swirl * 0.35) * easeDist * 0.72 + Math.cos(swirl * pt.freqY) * 65;
+
+        // Previous position for crisp motion-blur streak
+        const prevDt = Math.max(0, dtBurst - 0.032);
+        const prevDist = (1 - Math.exp(-prevDt * 2.4)) * pt.speed;
+        const prevSwirl = prevDt * 1.7 + pt.phase;
+        const ox = W * 0.5 + Math.cos(pt.angle + prevSwirl * 0.35) * prevDist + Math.sin(prevSwirl * pt.freqX) * 85;
+        const oy = H * 0.5 + Math.sin(pt.angle + prevSwirl * 0.35) * prevDist * 0.72 + Math.cos(prevSwirl * pt.freqY) * 65;
+
+        ctx.strokeStyle = pt.color;
+        ctx.lineWidth = pt.size * (0.75 + 0.45 * pulse);
+        ctx.lineCap = 'round';
+        ctx.globalAlpha = clamp(1 - dtBurst * 0.25, 0.25, 0.95);
+        ctx.beginPath();
+        ctx.moveTo(ox, oy);
+        ctx.lineTo(px, py);
+        ctx.stroke();
+      }
+      ctx.restore();
+
+      // Stencil Kinetic Headline floating in the eye of the storm
+      const txtScale = lerp(1.35, 1.0, easeOutExpo(invLerp(0, 0.35, p))) + pulse * 0.04;
+      ctx.save();
+      ctx.translate(W * 0.5, H * 0.5);
+      ctx.scale(txtScale, txtScale);
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.font = '900 156px "SF Pro Display", "Inter", sans-serif';
+
+      // Subtle dark halo for crisp contrast over ribbons
+      ctx.shadowColor = 'rgba(7, 8, 11, 0.9)';
+      ctx.shadowBlur = 45;
+      ctx.fillStyle = PAL.bone;
+      ctx.fillText(beat < 1.5 ? 'PURE ENERGY' : 'FRAME BY FRAME', 0, 0);
+      ctx.shadowBlur = 0;
+
+      ctx.font = '700 22px "SF Mono", monospace';
+      ctx.fillStyle = PAL.lime;
+      ctx.fillText('GENERATIVE SYSTEMS  ·  PARTICLE DYNAMICS  ·  FLOW FIELDS', 0, 108);
+      ctx.restore();
+
+      drawBroadcastChrome(ctx, t, true, '05 FLUID DYNAMICS');
+    } else {
+      // --- RAPID-FIRE 8-SHOT MOTION PRIMITIVES MONTAGE (Beats 3.0..5.0) ---
+      const mTime = beat - 3.0; // 0..2 beats (8 quarter-beat shots!)
+      const shot = Math.min(7, Math.floor(mTime * 4));
+      const sp = (mTime * 4) % 1; // 0..1 within each rapid shot
+
+      const palettes = [
+        [PAL.lime, PAL.obsidian],
+        [PAL.cobalt, PAL.bone],
+        [PAL.vermilion, PAL.bone],
+        [PAL.obsidian, PAL.cyan],
+        [PAL.bone, PAL.obsidian],
+        [PAL.magenta, PAL.obsidian],
+        [PAL.obsidian, PAL.lime],
+        [PAL.bone, PAL.cobalt],
+      ];
+      const [bg, fg] = palettes[shot];
+      ctx.fillStyle = bg;
+      ctx.fillRect(0, 0, W, H);
+
+      ctx.save();
+      ctx.translate(W * 0.5, H * 0.5);
+
+      if (shot === 0) {
+        // Giant spinning Swiss Starburst
+        ctx.rotate(sp * Math.PI * 0.7);
+        ctx.fillStyle = fg;
+        const spikes = 16;
+        ctx.beginPath();
+        for (let i = 0; i < spikes * 2; i++) {
+          const r = i % 2 === 0 ? 460 : 190;
+          const a = (i / (spikes * 2)) * Math.PI * 2;
+          if (i === 0) ctx.moveTo(Math.cos(a) * r, Math.sin(a) * r);
+          else ctx.lineTo(Math.cos(a) * r, Math.sin(a) * r);
+        }
+        ctx.closePath();
+        ctx.fill();
+      } else if (shot === 1) {
+        // Brutalist Kinetic Typography Slam: "BOLD"
+        const sc = lerp(1.5, 1.0, easeOutExpo(sp));
+        ctx.scale(sc, sc);
+        ctx.fillStyle = fg;
+        ctx.font = '900 360px "SF Pro Display", "Inter", sans-serif';
+        ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+        ctx.fillText('BOLD', 0, 12);
+      } else if (shot === 2) {
+        // Morphing Squash & Stretch Bouncing Sphere
+        const bounce = Math.abs(Math.sin(sp * Math.PI));
+        ctx.translate(0, lerp(180, -180, bounce));
+        ctx.scale(lerp(1.45, 0.82, bounce), lerp(0.65, 1.25, bounce));
+        ctx.fillStyle = fg;
+        ctx.beginPath(); ctx.arc(0, 0, 210, 0, Math.PI * 2); ctx.fill();
+      } else if (shot === 3) {
+        // Concentric Optical Checker Rings
+        for (let r = 6; r >= 1; r--) {
+          ctx.fillStyle = r % 2 === 0 ? fg : bg;
+          ctx.beginPath(); ctx.arc(0, 0, r * 95 * lerp(0.85, 1.15, sp), 0, Math.PI * 2); ctx.fill();
+        }
+      } else if (shot === 4) {
+        // Brutalist Poster Word: "FAST"
+        ctx.fillStyle = fg;
+        ctx.font = '900 360px "SF Pro Display", "Inter", sans-serif';
+        ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+        ctx.fillText('FAST', lerp(-120, 40, easeOutExpo(sp)), 12);
+      } else if (shot === 5) {
+        // Isometric Cube Matrix
+        ctx.strokeStyle = fg;
+        ctx.lineWidth = 10;
+        for (let k = -2; k <= 2; k++) {
+          ctx.save();
+          ctx.translate(k * 270, Math.sin(sp * Math.PI + k) * 90);
+          ctx.rotate(sp * Math.PI * 0.5 + k * 0.3);
+          ctx.strokeRect(-95, -95, 190, 190);
+          ctx.restore();
+        }
+      } else if (shot === 6) {
+        // Sine Wave Ribbon Bars
+        ctx.fillStyle = fg;
+        for (let i = -9; i <= 9; i++) {
+          const hh = 120 + Math.abs(Math.sin(i * 0.45 + sp * 4)) * 420;
+          ctx.fillRect(i * 88 - 24, -hh * 0.5, 48, hh);
+        }
+      } else {
+        // Final Impact Frame before Finale: "CRAFT."
+        const sc = lerp(0.75, 1.12, easeOutExpo(sp));
+        ctx.scale(sc, sc);
+        ctx.fillStyle = fg;
+        ctx.font = '900 330px "SF Pro Display", "Inter", sans-serif';
+        ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+        ctx.fillText('CRAFT.', 0, 12);
+      }
+
+      ctx.restore();
+      drawBroadcastChrome(ctx, t, bg === PAL.obsidian, '05 MONTAGE');
+    }
+  }
+
+  // -------------------------------------------------------------------------
+  // ACT 6: SIGNATURE DIRECTOR FINALE & RÉSUMÉ END CARD (12.65625s - 15.000s | Beats 27-32)
+  // -------------------------------------------------------------------------
+  function renderAct6(ctx, t) {
+    const start = 12.65625, end = 15.000;
+    const local = invLerp(start, end, t); // 0..1 over 2.34375s
+
+    // Ultra-refined Obsidian Studio Stage
+    const bgGrad = ctx.createRadialGradient(W * 0.5, H * 0.44, 20, W * 0.5, H * 0.5, 1180);
+    bgGrad.addColorStop(0, '#121728');
+    bgGrad.addColorStop(0.55, '#080A10');
+    bgGrad.addColorStop(1, '#040507');
+    ctx.fillStyle = bgGrad;
+    ctx.fillRect(0, 0, W, H);
+
+    // Soft volumetric studio spotlight aura
+    ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
+    const spot1 = ctx.createRadialGradient(W * 0.5, 120, 40, W * 0.5, 420, 860);
+    spot1.addColorStop(0, 'rgba(45, 91, 255, 0.22)');
+    spot1.addColorStop(0.45, 'rgba(210, 255, 63, 0.065)');
+    spot1.addColorStop(1, 'rgba(0, 240, 255, 0)');
+    ctx.fillStyle = spot1;
+    ctx.fillRect(0, 0, W, H);
+    ctx.restore();
+
+    // Floating Ambient Studio Dust Motes
+    ctx.save();
+    for (let i = 0; i < AMBIENT_MOTES.length; i++) {
+      const m = AMBIENT_MOTES[i];
+      const mx = (m.x + Math.sin(t * 0.9 + m.phase) * 30 + W) % W;
+      const my = (m.y - t * m.speedY + H * 20) % H;
+      ctx.fillStyle = i % 3 === 0 ? PAL.lime : PAL.bone;
+      ctx.globalAlpha = m.alpha * smoothstep(0, 0.3, local);
+      ctx.beginPath();
+      ctx.arc(mx, my, m.r, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.restore();
+
+    // Subtle initial white strobe impact decay
+    const impact = Math.exp(-local * 14);
+    if (impact > 0.01) {
+      ctx.fillStyle = `rgba(255,255,255,${(impact * 0.35).toFixed(3)})`;
+      ctx.fillRect(0, 0, W, H);
+    }
+
+    // --- BESPOKE ANIMATED MONOGRAM EMBLEM ---
+    const logoP = easeOutExpo(invLerp(0.0, 0.36, local));
+    ctx.save();
+    ctx.translate(W * 0.5, 295);
+    const logoScale = lerp(0.65, 1.0, easeOutBack(invLerp(0.0, 0.34, local), 1.35));
+    ctx.scale(logoScale, logoScale);
+
+    // Outer hexagonal precision badge
+    ctx.strokeStyle = 'rgba(244,242,236,0.22)';
+    ctx.lineWidth = 2.5;
+    ctx.beginPath();
+    for (let i = 0; i < 6; i++) {
+      const a = (i / 6) * Math.PI * 2 - Math.PI / 6;
+      const r = 74;
+      if (i === 0) ctx.moveTo(Math.cos(a) * r, Math.sin(a) * r);
+      else ctx.lineTo(Math.cos(a) * r, Math.sin(a) * r);
+    }
+    ctx.closePath();
+    ctx.stroke();
+
+    // Dynamic "M" Kinetic Ribbon Stroke inside Emblem
+    ctx.strokeStyle = PAL.lime;
+    ctx.lineWidth = 10;
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+    ctx.shadowColor = 'rgba(210, 255, 63, 0.55)';
+    ctx.shadowBlur = 22;
+    ctx.beginPath();
+    ctx.moveTo(-34, 28);
+    ctx.lineTo(-34, -26);
+    ctx.lineTo(0, 8);
+    ctx.lineTo(34, -26);
+    ctx.lineTo(34, 28);
+    ctx.setLineDash([240]);
+    ctx.lineDashOffset = lerp(240, 0, logoP);
+    ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.shadowBlur = 0;
+    ctx.restore();
+
+    // --- EDITORIAL HERO LOCKUP ---
+    // Eyebrow
+    const eyeE = easeOutExpo(invLerp(0.10, 0.42, local));
+    ctx.save();
+    ctx.globalAlpha = eyeE;
+    ctx.font = '700 22px "SF Mono", "JetBrains Mono", monospace';
+    ctx.fillStyle = PAL.lime;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText('SENIOR MOTION DESIGNER  •  CREATIVE DIRECTOR', W * 0.5, 422 + (1 - eyeE) * 24);
+    ctx.restore();
+
+    // Main Headline with Masked Slide-Up Reveal + Specular Sheen Sweep
+    const titleE = easeOutQuint(invLerp(0.14, 0.52, local));
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(0, 452, W, 170);
+    ctx.clip();
+
+    const ty = lerp(635, 534, titleE);
+    ctx.font = '900 144px "SF Pro Display", "Inter", "Helvetica Neue", sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+
+    // Iridescent sheen passing across the headline
+    const sheenX = lerp(-200, W + 200, easeInOutCubic(invLerp(0.32, 0.85, local)));
+    const titleGrad = ctx.createLinearGradient(sheenX - 240, 0, sheenX + 240, 0);
+    titleGrad.addColorStop(0, PAL.bone);
+    titleGrad.addColorStop(0.45, PAL.bone);
+    titleGrad.addColorStop(0.5, '#FFFFFF');
+    titleGrad.addColorStop(0.55, PAL.lime);
+    titleGrad.addColorStop(1, PAL.bone);
+
+    ctx.fillStyle = titleGrad;
+    ctx.fillText('MOTION REEL ’26', W * 0.5, ty);
+    ctx.restore();
+
+    // Expanding kinetic accent rule
+    const ruleW = lerp(0, 680, easeOutExpo(invLerp(0.24, 0.62, local)));
+    const ruleGrad = ctx.createLinearGradient(W * 0.5 - ruleW * 0.5, 0, W * 0.5 + ruleW * 0.5, 0);
+    ruleGrad.addColorStop(0, PAL.cobalt);
+    ruleGrad.addColorStop(0.5, PAL.cyan);
+    ruleGrad.addColorStop(1, PAL.lime);
+    ctx.fillStyle = ruleGrad;
+    ctx.fillRect(W * 0.5 - ruleW * 0.5, 628, ruleW, 4);
+
+    // Discipline Pills Staggering In
+    const skills = ['2D / 3D MOTION', 'KINETIC TYPE', 'BRAND SYSTEMS', 'UI CHOREOGRAPHY', 'CREATIVE CODE'];
+    ctx.save();
+    ctx.font = '700 18px "SF Mono", "JetBrains Mono", monospace';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+
+    const pillW = 224, pillH = 46, gap = 18;
+    const totalW = skills.length * pillW + (skills.length - 1) * gap;
+    const startX = W * 0.5 - totalW * 0.5;
+
+    for (let i = 0; i < skills.length; i++) {
+      const sp = invLerp(0.28 + i * 0.055, 0.58 + i * 0.055, local);
+      const e = easeOutBack(sp, 1.3);
+      const px = startX + i * (pillW + gap);
+      const py = 696 + lerp(44, 0, e);
+
+      ctx.save();
+      ctx.globalAlpha = clamp(sp * 1.5);
+      roundRectPath(ctx, px, py, pillW, pillH, 23);
+      ctx.fillStyle = i === 0 ? 'rgba(210,255,63,0.14)' : 'rgba(255,255,255,0.055)';
+      ctx.fill();
+      ctx.strokeStyle = i === 0 ? 'rgba(210,255,63,0.55)' : 'rgba(255,255,255,0.16)';
+      ctx.lineWidth = 1.6;
+      ctx.stroke();
+
+      ctx.fillStyle = i === 0 ? PAL.lime : PAL.bone;
+      ctx.fillText(skills[i], px + pillW * 0.5, py + pillH * 0.5 + 1);
+      ctx.restore();
+    }
+    ctx.restore();
+
+    // Résumé CTA Footer Bar
+    const ctaE = easeOutExpo(invLerp(0.45, 0.78, local));
+    ctx.save();
+    ctx.globalAlpha = ctaE;
+    const fy = 824 + (1 - ctaE) * 24;
+    ctx.font = '600 22px "SF Pro Display", "Inter", sans-serif';
+    ctx.fillStyle = 'rgba(244,242,236,0.82)';
+    ctx.textAlign = 'center';
+    ctx.fillText('AVAILABLE FOR FULL-TIME ROLES & SELECT COMMISSIONS', W * 0.5, fy);
+
+    ctx.font = '600 17px "SF Mono", "JetBrains Mono", monospace';
+    ctx.fillStyle = 'rgba(244,242,236,0.48)';
+    ctx.fillText('15.0S PROCEDURAL SHOWREEL  ·  CRAFTED IN REAL-TIME CODE  ·  60 FPS', W * 0.5, fy + 40);
+    ctx.restore();
+
+    // Subtle smooth fade-down right at 14.85s..15.0s for a clean loop restart
+    const loopFade = invLerp(0.94, 1.0, local);
+    if (loopFade > 0) {
+      ctx.fillStyle = `rgba(7,8,11,${(loopFade * 0.85).toFixed(3)})`;
+      ctx.fillRect(0, 0, W, H);
+    }
+
+    drawBroadcastChrome(ctx, t, true, '06 FINALE');
+  }
+
+  // =========================================================================
+  // 6. MASTER COMPOSITOR (CAMERA PUNCH, CHROMATIC PULSE, FILM GRAIN, VIGNETTE)
+  // =========================================================================
+  const canvas = document.getElementById('reel');
+  const ctx = canvas.getContext('2d', { alpha: false });
+  let grainPattern = null;
+
+  function resizeCanvas() {
+    const rect = canvas.getBoundingClientRect();
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const targetW = Math.max(2, Math.round(rect.width * dpr));
+    const targetH = Math.max(2, Math.round(rect.height * dpr));
+    if (canvas.width !== targetW || canvas.height !== targetH) {
+      canvas.width = targetW;
+      canvas.height = targetH;
+      grainPattern = ctx.createPattern(grainCanvas, 'repeat');
+    }
+  }
+
+  // Cut timestamps for micro camera-punch & flash polish
+  const CUT_TIMES = [1.875, 3.28125, 4.6875, 7.500, 10.3125, 11.71875, 12.65625];
+
+  function renderFrame(t) {
+    resizeCanvas();
+    const sx = canvas.width / W;
+    const sy = canvas.height / H;
+
+    ctx.save();
+    ctx.scale(sx, sy);
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'alphabetic';
+
+    // Subtle beat-synced camera punch & micro-shake on hard cuts
+    let punch = 0;
+    for (let i = 0; i < CUT_TIMES.length; i++) {
+      const dt = t - CUT_TIMES[i];
+      if (dt >= 0 && dt < 0.22) {
+        punch = Math.max(punch, Math.exp(-dt * 18));
+      }
+    }
+    if (punch > 0.005) {
+      const jx = (noise1(t * 90) - 0.5) * 18 * punch;
+      const jy = (noise1(t * 90 + 42) - 0.5) * 14 * punch;
+      const sc = 1 + punch * 0.022;
+      ctx.translate(W * 0.5 + jx, H * 0.5 + jy);
+      ctx.scale(sc, sc);
+      ctx.translate(-W * 0.5, -H * 0.5);
+    }
+
+    // Dispatch exact Act renderer
+    if (t < CHAPTERS[0].end)      renderAct1(ctx, t);
+    else if (t < CHAPTERS[1].end) renderAct2(ctx, t);
+    else if (t < CHAPTERS[2].end) renderAct3(ctx, t);
+    else if (t < CHAPTERS[3].end) renderAct4(ctx, t);
+    else if (t < CHAPTERS[4].end) renderAct5(ctx, t);
+    else                          renderAct6(ctx, t);
+
+    // Optical Chromatic Edge Flash on major transitions
+    if (punch > 0.06) {
+      ctx.save();
+      ctx.globalCompositeOperation = 'screen';
+      ctx.strokeStyle = `rgba(0, 240, 255, ${(punch * 0.45).toFixed(3)})`;
+      ctx.lineWidth = 16 * punch;
+      ctx.strokeRect(4, 4, W - 8, H - 8);
+      ctx.strokeStyle = `rgba(255, 59, 31, ${(punch * 0.35).toFixed(3)})`;
+      ctx.lineWidth = 10 * punch;
+      ctx.strokeRect(12, 12, W - 24, H - 24);
+      ctx.restore();
+    }
+
+    // Cinema Vignette
+    const vig = ctx.createRadialGradient(W * 0.5, H * 0.5, W * 0.32, W * 0.5, H * 0.5, W * 0.68);
+    vig.addColorStop(0, 'rgba(0,0,0,0)');
+    vig.addColorStop(1, 'rgba(0,0,0,0.38)');
+    ctx.fillStyle = vig;
+    ctx.fillRect(0, 0, W, H);
+
+    // Animated Procedural Film Grain
+    if (grainPattern) {
+      ctx.save();
+      const gx = ((Math.floor(t * 24) * 73) % 256);
+      const gy = ((Math.floor(t * 24) * 137) % 256);
+      ctx.translate(-gx, -gy);
+      ctx.fillStyle = grainPattern;
+      ctx.fillRect(gx, gy, W + 256, H + 256);
+      ctx.restore();
+    }
+
+    ctx.restore();
+  }
+
+  // =========================================================================
+  // 7. PLAYBACK ENGINE, HUD CONTROLS & KEYBOARD SHORTCUTS
+  // =========================================================================
+  const stageWrap = document.getElementById('stageWrap');
+  const soundToast = document.getElementById('soundToast');
+  const scrubber = document.getElementById('scrubber');
+  const trackBg = document.getElementById('trackBg');
+  const trackFill = document.getElementById('trackFill');
+  const trackThumb = document.getElementById('trackThumb');
+  const playBtn = document.getElementById('playBtn');
+  const playIcon = document.getElementById('playIcon');
+  const restartBtn = document.getElementById('restartBtn');
+  const timecodeEl = document.getElementById('timecode');
+  const chaptersBar = document.getElementById('chaptersBar');
+  const loopBtn = document.getElementById('loopBtn');
+  const muteBtn = document.getElementById('muteBtn');
+  const fsBtn = document.getElementById('fsBtn');
+
+  let currentTime = 0;
+  let playing = true;
+  let loop = true;
+  let lastNow = performance.now();
+  let dragging = false;
+  let hudTimer = null;
+
+  // Build chapter ticks on scrubber & clickable chapter pills
+  const chapPills = [];
+  CHAPTERS.forEach((ch, idx) => {
+    if (idx > 0) {
+      const tick = document.createElement('div');
+      tick.className = 'chapter-tick';
+      tick.style.left = `${(ch.start / DURATION) * 100}%`;
+      trackBg.appendChild(tick);
+    }
+    const btn = document.createElement('button');
+    btn.className = 'chap-pill';
+    btn.textContent = ch.label;
+    btn.addEventListener('click', e => {
+      e.stopPropagation();
+      seekTo(ch.start + 0.001);
+      if (!playing) setPlaying(true);
+    });
+    chaptersBar.appendChild(btn);
+    chapPills.push(btn);
+  });
+
+  function formatTC(sec) {
+    const s = Math.floor(sec);
+    const f = Math.min(59, Math.floor((sec - s) * 60));
+    return `00:${String(s).padStart(2, '0')}:${String(f).padStart(2, '0')}`;
+  }
+
+  function updateUI() {
+    const pct = clamp(currentTime / DURATION, 0, 1) * 100;
+    trackFill.style.width = `${pct}%`;
+    trackThumb.style.left = `${pct}%`;
+    timecodeEl.innerHTML = `${formatTC(currentTime)} <span>/ 00:15:00</span>`;
+
+    // Play/Pause SVG icon
+    playIcon.innerHTML = playing
+      ? '<rect x="3" y="2.5" width="3.5" height="11" rx="1"/><rect x="9.5" y="2.5" width="3.5" height="11" rx="1"/>'
+      : '<path d="M4 2.5l9.5 5.5-9.5 5.5z"/>';
+
+    // Highlight active chapter pill
+    let activeIdx = 0;
+    for (let i = 0; i < CHAPTERS.length; i++) {
+      if (currentTime >= CHAPTERS[i].start) activeIdx = i;
+    }
+    chapPills.forEach((el, i) => el.classList.toggle('current', i === activeIdx));
+
+    // Audio button state
+    muteBtn.textContent = audio.enabled ? 'AUDIO ON' : 'AUDIO OFF';
+    muteBtn.classList.toggle('active', audio.enabled);
+    if (audio.enabled) soundToast.classList.add('hidden');
+  }
+
+  function setPlaying(val) {
+    playing = val;
+    if (playing && currentTime >= DURATION - 0.01) {
+      currentTime = 0;
+      audio.reset();
+    }
+    lastNow = performance.now();
+    updateUI();
+  }
+
+  function seekTo(sec) {
+    currentTime = clamp(sec, 0, DURATION);
+    audio.reset();
+    renderFrame(currentTime);
+    updateUI();
+  }
+
+  function showHudTemporarily() {
+    stageWrap.classList.remove('hud-hidden');
+    clearTimeout(hudTimer);
+    if (playing && !dragging) {
+      hudTimer = setTimeout(() => {
+        stageWrap.classList.add('hud-hidden');
+      }, 2400);
+    }
+  }
+
+  async function tryEnableSound() {
+    const ok = await audio.enable();
+    if (ok) {
+      soundToast.classList.add('hidden');
+      audio.reset();
+    }
+    updateUI();
+  }
+
+  // Event listeners
+  soundToast.addEventListener('click', e => {
+    e.stopPropagation();
+    tryEnableSound();
+  });
+
+  playBtn.addEventListener('click', e => {
+    e.stopPropagation();
+    setPlaying(!playing);
+    showHudTemporarily();
+  });
+
+  restartBtn.addEventListener('click', e => {
+    e.stopPropagation();
+    seekTo(0);
+    setPlaying(true);
+    showHudTemporarily();
+  });
+
+  loopBtn.addEventListener('click', e => {
+    e.stopPropagation();
+    loop = !loop;
+    loopBtn.classList.toggle('active', loop);
+  });
+
+  muteBtn.addEventListener('click', async e => {
+    e.stopPropagation();
+    if (audio.enabled) {
+      audio.setEnabled(false);
+    } else {
+      await audio.enable();
+      audio.reset();
+    }
+    updateUI();
+  });
+
+  fsBtn.addEventListener('click', e => {
+    e.stopPropagation();
+    if (!document.fullscreenElement) {
+      stageWrap.requestFullscreen?.().catch(() => {});
+    } else {
+      document.exitFullscreen?.().catch(() => {});
+    }
+  });
+
+  // Click canvas to toggle Play/Pause (and unlock audio on first click if toast visible)
+  canvas.addEventListener('click', () => {
+    if (!audio.enabled && !soundToast.classList.contains('hidden')) {
+      tryEnableSound();
+    } else {
+      setPlaying(!playing);
+    }
+    showHudTemporarily();
+  });
+
+  // Scrubber pointer drag
+  const scrubFromEvent = e => {
+    const rect = trackBg.getBoundingClientRect();
+    const frac = clamp((e.clientX - rect.left) / rect.width, 0, 1);
+    seekTo(frac * DURATION);
+  };
+
+  scrubber.addEventListener('pointerdown', e => {
+    e.stopPropagation();
+    dragging = true;
+    scrubber.setPointerCapture(e.pointerId);
+    scrubFromEvent(e);
+    showHudTemporarily();
+  });
+  scrubber.addEventListener('pointermove', e => {
+    if (!dragging) return;
+    scrubFromEvent(e);
+  });
+  scrubber.addEventListener('pointerup', e => {
+    if (!dragging) return;
+    dragging = false;
+    scrubber.releasePointerCapture(e.pointerId);
+    lastNow = performance.now();
+    showHudTemporarily();
+  });
+
+  stageWrap.addEventListener('mousemove', showHudTemporarily);
+  stageWrap.addEventListener('mouseleave', () => {
+    if (playing && !dragging) {
+      clearTimeout(hudTimer);
+      hudTimer = setTimeout(() => stageWrap.classList.add('hud-hidden'), 800);
+    }
+  });
+
+  // Keyboard shortcuts
+  window.addEventListener('keydown', e => {
+    if (e.code === 'Space') {
+      e.preventDefault();
+      setPlaying(!playing);
+      showHudTemporarily();
+    } else if (e.key === 'r' || e.key === 'R') {
+      seekTo(0);
+      setPlaying(true);
+      showHudTemporarily();
+    } else if (e.key === 'm' || e.key === 'M') {
+      if (audio.enabled) audio.setEnabled(false);
+      else audio.enable().then(() => { audio.reset(); updateUI(); });
+      updateUI();
+    } else if (e.key === 'f' || e.key === 'F') {
+      if (!document.fullscreenElement) stageWrap.requestFullscreen?.().catch(() => {});
+      else document.exitFullscreen?.().catch(() => {});
+    } else if (e.code === 'ArrowRight') {
+      e.preventDefault();
+      const step = e.shiftKey ? 1 / 60 : 0.25;
+      seekTo(currentTime + step);
+      showHudTemporarily();
+    } else if (e.code === 'ArrowLeft') {
+      e.preventDefault();
+      const step = e.shiftKey ? 1 / 60 : 0.25;
+      seekTo(currentTime - step);
+      showHudTemporarily();
+    }
+  });
+
+  window.addEventListener('resize', () => renderFrame(currentTime));
+
+  // Main 60fps animation loop
+  function tick(now) {
+    const dt = Math.min(0.05, (now - lastNow) / 1000);
+    lastNow = now;
+
+    if (playing && !dragging) {
+      currentTime += dt;
+      if (currentTime >= DURATION) {
+        if (loop) {
+          currentTime = currentTime % DURATION;
+          audio.reset();
+        } else {
+          currentTime = DURATION;
+          playing = false;
+        }
+      }
+      audio.update(currentTime, playing);
+    }
+
+    renderFrame(currentTime);
+    updateUI();
+    requestAnimationFrame(tick);
+  }
+
+  // Initial kick-off (supports optional ?t=seconds&pause=1 for direct frame inspection)
+  const params = new URLSearchParams(window.location.search);
+  const startParam = parseFloat(params.get('t'));
+  if (!Number.isNaN(startParam)) {
+    currentTime = clamp(startParam, 0, DURATION);
+  }
+  if (params.get('pause') === '1') {
+    playing = false;
+    stageWrap.classList.add('hud-hidden');
+    soundToast.classList.add('hidden');
+  }
+  renderFrame(currentTime);
+  updateUI();
+  if (playing) showHudTemporarily();
+  requestAnimationFrame(tick);
+})();
+</script>
+</body>
+</html>

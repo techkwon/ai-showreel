@@ -1,0 +1,765 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Claude. Motion designer. Reel 2026</title>
+<meta name="description" content="A 15-second motion reel: one dot, one continuous take.">
+<style>
+  :root{--ink:#1A1023;--paper:#F4F1F8;--red:#FF3B1D}
+  *{box-sizing:border-box}
+  html,body{margin:0;height:100%;background:var(--paper);overflow:hidden}
+  canvas{position:fixed;inset:0;width:100%;height:100%;display:block}
+  body.idle{cursor:none}
+  #bar{position:fixed;left:50%;bottom:max(20px,env(safe-area-inset-bottom));transform:translate(-50%,0);
+    display:flex;align-items:center;gap:6px;width:min(460px,calc(100vw - 32px));padding:6px;
+    background:var(--ink);color:var(--paper);border-radius:999px;
+    font:500 14px/1 system-ui,-apple-system,"Segoe UI",sans-serif;
+    transition:opacity .25s,transform .35s cubic-bezier(.2,.9,.3,1)}
+  body.idle #bar:not(:has(:focus-visible)){opacity:0;transform:translate(-50%,16px);pointer-events:none}
+  #bar button{appearance:none;border:0;background:transparent;color:inherit;font:inherit;height:44px;min-width:44px;
+    padding:0 16px;border-radius:999px;cursor:pointer;display:grid;place-items:center;white-space:nowrap}
+  #bar button:hover{background:rgba(255,255,255,.14)}
+  #bar button:focus-visible,#bar input:focus-visible{outline:3px solid #FFDD33;outline-offset:2px}
+  #play{padding:0!important;width:44px}
+  #play svg{width:18px;height:18px;fill:currentColor}
+  #snd{min-width:104px!important}
+  #seek{flex:1;min-width:0;accent-color:var(--red);cursor:pointer;height:44px;margin:0}
+</style>
+</head>
+<body class="idle">
+<canvas id="stage" role="img" aria-label="Fifteen-second motion reel. A red dot bounces across the word motion, draws a striped ribbon, tiles the screen, builds a moving 3D city, plays through the words timing, pacing, weight, easing and design, and lands as the full stop after the name Claude."></canvas>
+<div id="bar">
+  <button id="play" aria-label="Pause"><svg viewBox="0 0 18 18" aria-hidden="true"><path id="pi" d="M3 2h4v14H3zM11 2h4v14h-4z"/></svg></button>
+  <input id="seek" type="range" min="0" max="15" step="0.01" value="0" aria-label="Position in reel, in seconds">
+  <button id="snd" aria-pressed="false">Sound off</button>
+</div>
+
+<script>
+(() => {
+'use strict';
+
+/* ────────────────────────────────────────────────────────────────
+   One dot, one take. Every frame is a pure function of the beat:
+   32 beats at 128 BPM = exactly 15 seconds, and beat 32 === beat 0.
+   ──────────────────────────────────────────────────────────────── */
+const C = { ink:'#1A1023', paper:'#F4F1F8', red:'#FF3B1D', pink:'#FF9FD0', blue:'#3A2CFF', lemon:'#FFDD33' };
+const DUR = 15, BEATS = 32, BS = DUR / BEATS;
+const PI = Math.PI, TAU = PI * 2, { min, max, sin, cos, exp, hypot, floor, round, abs } = Math;
+
+/* ── maths & easing ── */
+const clamp = (x, a = 0, b = 1) => x < a ? a : x > b ? b : x;
+const lerp = (a, b, t) => a + (b - a) * t;
+const prog = (b, a, z) => clamp((b - a) / (z - a));
+const smooth = t => t * t * (3 - 2 * t);
+const inOut = t => t < .5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
+const outCubic = t => 1 - Math.pow(1 - t, 3);
+const outBack = (t, s = 1.7) => 1 + (s + 1) * Math.pow(t - 1, 3) + s * Math.pow(t - 1, 2);
+const inOutBack = (t, s = 1.7) => t < .5
+  ? (Math.pow(2 * t, 2) * ((s + 1) * 2 * t - s)) / 2
+  : (Math.pow(2 * t - 2, 2) * ((s + 1) * (2 * t - 2) + s) + 2) / 2;
+/* damped knock: starts at 0, peaks fast, rings out */
+const knock = t => t <= 0 ? 0 : 1.25 * exp(-4.2 * t) * sin(11 * t);
+const hash = (i, j) => { const x = sin(i * 127.1 + j * 311.7) * 43758.5453; return x - floor(x); };
+/* monotone cubic keyframes: no overshoot, no stop-start between keys */
+function keys(b, K) {
+  const n = K.length;
+  if (b <= K[0][0]) return K[0][1];
+  if (b >= K[n - 1][0]) return K[n - 1][1];
+  let i = 0; while (b > K[i + 1][0]) i++;
+  const sl = j => (K[j + 1][1] - K[j][1]) / (K[j + 1][0] - K[j][0]);
+  const tg = j => { if (j === 0 || j === n - 1) return 0; const a = sl(j - 1), c = sl(j); return a * c <= 0 ? 0 : 2 * a * c / (a + c); };
+  const h = K[i + 1][0] - K[i][0], u = (b - K[i][0]) / h, u2 = u * u, u3 = u2 * u;
+  return (2 * u3 - 3 * u2 + 1) * K[i][1] + (u3 - 2 * u2 + u) * h * tg(i) + (3 * u2 - 2 * u3) * K[i + 1][1] + (u3 - u2) * h * tg(i + 1);
+}
+function mixHex(a, b, t) {
+  const p = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16)), A = p(a), B = p(b);
+  return `rgb(${A.map((v, i) => round(lerp(v, B[i], t))).join(',')})`;
+}
+
+/* ── polylines (flat arrays: x0,y0,x1,y1…) ── */
+function plen(p) { let L = 0; for (let i = 2; i < p.length; i += 2) L += hypot(p[i] - p[i - 2], p[i + 1] - p[i - 1]); return L; }
+function sub(p, a, z) {
+  const o = []; let L = 0;
+  for (let i = 2; i < p.length; i += 2) {
+    const x0 = p[i - 2], y0 = p[i - 1], dx = p[i] - x0, dy = p[i + 1] - y0, d = hypot(dx, dy);
+    if (!d) continue;
+    if (L + d >= a && L <= z) {
+      const f = max(0, (a - L) / d), g = min(1, (z - L) / d);
+      if (!o.length) o.push(x0 + dx * f, y0 + dy * f);
+      o.push(x0 + dx * g, y0 + dy * g);
+    }
+    L += d;
+  }
+  return o;
+}
+function resample(p, N) {
+  const T = plen(p), o = new Array(N * 2); let i = 2, L = 0, d = hypot(p[2] - p[0], p[3] - p[1]);
+  for (let k = 0; k < N; k++) {
+    const t = T * k / (N - 1);
+    while (L + d < t - 1e-9 && i < p.length - 2) { L += d; i += 2; d = hypot(p[i] - p[i - 2], p[i + 1] - p[i - 1]); }
+    const f = d ? clamp((t - L) / d) : 0;
+    o[k * 2] = lerp(p[i - 2], p[i], f); o[k * 2 + 1] = lerp(p[i - 1], p[i + 1], f);
+  }
+  return o;
+}
+function at(p, s) { // point at arc length
+  let L = 0;
+  for (let i = 2; i < p.length; i += 2) {
+    const d = hypot(p[i] - p[i - 2], p[i + 1] - p[i - 1]);
+    if (L + d >= s && d) { const f = clamp((s - L) / d); return [lerp(p[i - 2], p[i], f), lerp(p[i - 1], p[i + 1], f)]; }
+    L += d;
+  }
+  return [p[p.length - 2], p[p.length - 1]];
+}
+/* polyline with rounded corners. points: [x, y, roundness 0..1] */
+function poly(pts, R, t0 = 0, t1 = 0) {
+  const n = pts.length, o = [pts[0][0], pts[0][1]], K = .4477, N = 16;
+  for (let i = 1; i < n - 1; i++) {
+    const a = pts[i - 1], c = pts[i], d = pts[i + 1];
+    const la = hypot(a[0] - c[0], a[1] - c[1]) || 1e-6, lb = hypot(d[0] - c[0], d[1] - c[1]) || 1e-6;
+    const ux = (a[0] - c[0]) / la, uy = (a[1] - c[1]) / la, vx = (d[0] - c[0]) / lb, vy = (d[1] - c[1]) / lb;
+    const t = min(R * (c[2] || 0), i === 1 || !a[2] ? la : la / 2, i === n - 2 || !d[2] ? lb : lb / 2);
+    if (t < .3) { o.push(c[0], c[1]); continue; }
+    const x0 = c[0] + ux * t, y0 = c[1] + uy * t, x1 = c[0] + ux * t * K, y1 = c[1] + uy * t * K;
+    const x2 = c[0] + vx * t * K, y2 = c[1] + vy * t * K, x3 = c[0] + vx * t, y3 = c[1] + vy * t;
+    for (let k = 0; k <= N; k++) {
+      const u = k / N, w = 1 - u, A = w * w * w, B = 3 * w * w * u, D = 3 * w * u * u, E = u * u * u;
+      o.push(A * x0 + B * x1 + D * x2 + E * x3, A * y0 + B * y1 + D * y2 + E * y3);
+    }
+  }
+  o.push(pts[n - 1][0], pts[n - 1][1]);
+  return t0 || t1 ? sub(o, t0, plen(o) - t1) : o;
+}
+
+/* ── the typeface: monoline skeletons, so weight, width and height are
+      independent and every letter can stretch without distorting its stroke ── */
+function glyph(ch, ox, oy, w, X, H, s) {
+  const L = (R, p, t0, t1) => { const a = poly(p, R, t0, t1); for (let i = 0; i < a.length; i += 2) { a[i] += ox; a[i + 1] = oy - a[i + 1]; } return a; };
+  const bowl = (w, h) => L(min(w, h) / 2, [[w / 2, 0], [0, 0, 1], [0, h, 1], [w, h, 1], [w, 0, 1], [w / 2, 0]]);
+  /* where an open terminal stops: on the straight, or part-way round the corner */
+  const term = (h, r, y) => y <= h - r ? [y, 0] : [h - r, r * Math.asin(min(.98, (y - h + r) / r))];
+  const ess = h => { const r = min(w / 2, h / 4), [y, t] = term(h, r, h * .6 + s);
+    return L(r, [[w, y], [w, h, 1], [0, h, 1], [0, h / 2, 1], [w, h / 2, 1], [w, 0, 1], [0, 0, 1], [0, h - y]], t, t); };
+  const r = min(w, X) / 2, R = min(w, H) / 2;
+  switch (ch) {
+    /* lowercase */
+    case 'm': { const q = min(w / 4, X / 2); return [L(q, [[0, 0], [0, X, 1], [w / 2, X, 1], [w / 2, 0]]), L(q, [[w / 2, 0], [w / 2, X, 1], [w, X, 1], [w, 0]])]; }
+    case 'n': return [L(min(w / 2, X), [[0, 0], [0, X, 1], [w, X, 1], [w, 0]])];
+    case 'u': return [L(min(w / 2, X), [[0, X], [0, 0, 1], [w, 0, 1], [w, X]])];
+    case 'o': return [bowl(w, X)];
+    case 'a': return [bowl(w, X), L(0, [[w, X], [w, 0]])];
+    case 'd': return [bowl(w, X), L(0, [[w, H], [w, 0]])];
+    case 'g': return [bowl(w, X), L(r, [[w, X], [w, -X * .46, 1], [w * .1, -X * .46]])];
+    case 't': return [L(w * .6, [[w * .36, X * 1.42], [w * .36, 0, 1], [w, 0]]), L(0, [[0, X], [w, X]])];
+    case 'l': return [L(0, [[w / 2, 0], [w / 2, H]])];
+    case 'ı': return [L(0, [[w / 2, 0], [w / 2, X]])];
+    case 'i': return [L(0, [[w / 2, 0], [w / 2, X]]), L(0, [[w / 2, H], [w / 2, H + .05]])];
+    case 'r': return [L(min(w, X / 2), [[0, 0], [0, X, 1], [w, X]])];
+    case 's': return [ess(X)];
+    case 'e': { const [y, t] = term(X, r, X - max(.02 * X, X * .38 - s));
+      return [L(r, [[0, X / 2], [w, X / 2], [w, X, 1], [0, X, 1], [0, 0, 1], [w, 0, 1], [w, X - y]], 0, t)]; }
+    /* capitals */
+    case 'I': return [L(0, [[w / 2, 0], [w / 2, max(.5, min(H * .68, H - s * 1.75))]])];
+    case 'T': return [L(0, [[0, H], [w, H]]), L(0, [[w / 2, H], [w / 2, 0]])];
+    case 'M': return [L(0, [[0, 0], [0, H], [w / 2, H * .34], [w, H], [w, 0]])];
+    case 'W': return [L(0, [[0, H], [0, 0], [w / 2, H * .66], [w, 0], [w, H]])];
+    case 'N': return [L(0, [[0, 0], [0, H], [w, 0], [w, H]])];
+    case 'H': return [L(0, [[0, 0], [0, H]]), L(0, [[w, 0], [w, H]]), L(0, [[0, H / 2], [w, H / 2]])];
+    case 'E': return [L(s * .5, [[w, H], [0, H, 1], [0, 0, 1], [w, 0]]), L(0, [[0, H / 2], [w * .86, H / 2]])];
+    case 'S': return [ess(H)];
+    case 'D': return [L(min(w * .9, H / 2), [[0, 0], [0, H], [w, H, 1], [w, 0, 1], [0, 0]])];
+    case 'P': return [L(min(w, H * .29), [[0, 0], [0, H], [w, H, 1], [w, H * .42, 1], [0, H * .42]])];
+    case 'R': return [L(min(w, H * .29), [[0, 0], [0, H], [w, H, 1], [w, H * .42, 1], [0, H * .42]]), L(0, [[w * .45, H * .42], [w, 0]])];
+    case 'A': return [L(R, [[0, 0], [0, H, 1], [w, H, 1], [w, 0]]), L(0, [[0, H * .4], [w, H * .4]])];
+    case 'C': { const [y, t] = term(H, R, H * .67 + s * .5);
+      return [L(R, [[w, y], [w, H, 1], [0, H, 1], [0, 0, 1], [w, 0, 1], [w, H - y]], t, t)]; }
+    case 'G': { const [y, t] = term(H, R, H * .58 + s);
+      return [L(R, [[w, y], [w, H, 1], [0, H, 1], [0, 0, 1], [w, 0, 1], [w, H * .46], [w * .5, H * .46]], t, 0)]; }
+    case '0': return [bowl(w, H)];
+    case '2': { const q = min(w / 2, H / 3), [y, t] = term(H, q, H * .72);
+      return [L(q, [[0, y], [0, H, 1], [w, H, 1], [w, H * .52, .8], [0, 0], [w, 0]], t, 0)]; }
+    case '6': return [L(w / 2, [[w * .9, H], [0, H, 1], [0, 0, 1], [w, 0, 1], [w, H * .6, 1], [0, H * .6]])];
+  }
+  return [];
+}
+function trace(c, strokes) { for (const p of strokes) { if (p.length < 4) continue; c.moveTo(p[0], p[1]); for (let i = 2; i < p.length; i += 2) c.lineTo(p[i], p[i + 1]); } }
+/* wire morph between two letters: skeleton to skeleton, constant pen */
+function morph(a, b, p) {
+  if (p <= 0) return a; if (p >= 1) return b;
+  const st = [], n = max(a.st.length, b.st.length), N = 120;
+  for (let i = 0; i < n; i++) {
+    const A = resample(a.st[min(i, a.st.length - 1)], N), B = resample(b.st[min(i, b.st.length - 1)], N);
+    st.push(A.map((v, k) => lerp(v, B[k], p)));
+  }
+  return { st, s: lerp(a.s, b.s, p) };
+}
+
+/* ── viewport: 1920×1080 always fits, everything bleeds past it ── */
+const stage = document.getElementById('stage'), ctx = stage.getContext('2d', { alpha: false });
+const buf = document.createElement('canvas'), bctx = buf.getContext('2d', { alpha: false });
+let cw = 2, ch = 2, unit = 1, W = 1920, H = 1080, res = 1;
+
+/* ── name card geometry ── */
+const XH = 190, CH = 290, SW = 56, GAP = 82, BASE = 95, R0 = 44;
+const CLAUDE = { ch: [...'Claude'], w: [206, 0, 180, 170, 180, 186], cx: -57.5 };
+const MOTION = { ch: ['m', 'o', 't', 'ı', 'o', 'n'], w: [262, 186, 104, 0, 186, 166], cx: 0 };
+const PX = 707.5, PY = BASE + SW / 2 - R0;                  // the full stop
+const XI = 141, YI = BASE - XH - SW / 2 - 22 - R0;          // the dot of the i
+const TOP = BASE - XH - SW / 2 - R0, TTOP = BASE - XH * 1.42 - SW / 2 - R0;
+
+function geoWord(word, qf) {
+  const q = word.ch.map((_, k) => qf(k)), ws = word.w.map((w, k) => w * (1 + .22 * q[k]));
+  let x = word.cx - (ws.reduce((a, v) => a + v, 0) + 5 * GAP) / 2;
+  return word.ch.map((c, k) => {
+    const s = SW * (1 + .22 * q[k]);
+    const g = { x, s, st: glyph(c, x, BASE, ws[k], XH * (1 - .38 * q[k]), CH * (1 - .3 * q[k]), s) };
+    x += ws[k] + GAP; return g;
+  });
+}
+const press = b => smooth(prog(b, 3.5, 3.85)) * (1 - Math.pow(prog(b, 3.9, 4), 2));
+const qMotion = b => k => {
+  let q = k < 4 ? knock(b - 1.5 - k * .5) : 0;
+  if (k !== 3) q += .6 * knock(b - 3 - .1 * abs(k - 3)); else q += .9 * press(b);
+  return q - .7 * knock(b - 4 - .1 * abs(k - 3));
+};
+const qClaude = b => k => b < 20 ? 0 : .95 * knock(b - 28 - .09 * (5 - k)) + .45 * knock(b - 30.5 - .07 * (5 - k));
+
+function drawLetters(c, ls, stripe) {
+  c.lineCap = c.lineJoin = 'round';
+  ls.forEach((g, k) => {
+    c.beginPath(); trace(c, g.st);
+    c.lineWidth = g.s; c.strokeStyle = C.ink; c.stroke();
+    const v = stripe(k);
+    if (v > .02) {
+      c.lineWidth = g.s * .6 * v; c.strokeStyle = C.pink; c.stroke();
+      c.lineWidth = g.s * .25 * v; c.strokeStyle = C.lemon; c.stroke();
+    }
+  });
+}
+
+/* caption, in the same pen */
+const CW = { M: 46, o: 36, t: 20, i: 0, n: 32, d: 36, e: 36, s: 30, g: 36, r: 17, R: 36, l: 0, 2: 34, 0: 34, 6: 34 };
+function caption(text, x, y, right) {
+  const s = 10, gap = 20; let w = 0; const out = [];
+  for (const c of text) w += c === ' ' ? 24 : CW[c] + gap;
+  w -= gap; if (right) x -= w;
+  for (const c of text) { if (c === ' ') { x += 24; continue; } const st = glyph(c, x, y, CW[c], 38, 57, s); out.push(st.map(p => ({ p, L: plen(p) }))); x += CW[c] + gap; }
+  return out;
+}
+const CAP = [caption('Motion designer', -723.5 - 23, 244, false), caption('Reel 2026', PX + R0 - 5, 244, true)];
+function drawCaption(c, pf) {
+  c.strokeStyle = C.ink; c.lineWidth = 10; c.lineCap = c.lineJoin = 'round'; c.beginPath();
+  for (const line of CAP) line.forEach((g, i) => { const p = pf(i); if (p <= 0) return; for (const { p: q, L } of g) trace(c, [p >= 1 ? q : sub(q, 0, L * p)]); });
+  c.stroke();
+}
+
+/* ── drawing the hero ── */
+function drawBall(c, x, y, r, { vx = 0, vy = 0, sq = 0, shade = 0, flat = false } = {}) {
+  const sp = hypot(vx, vy), st = 1 + min(.42, sp / 7500) * (1 - min(1, sq)), an = Math.atan2(vy, vx);
+  c.save(); c.translate(x, y);
+  if (flat) c.scale(1 + .12 * sq, 1 + .12 * sq); else c.scale(1 + .28 * sq, 1 - .36 * sq);
+  c.rotate(an); c.scale(st, 1 / st); c.rotate(-an);
+  c.beginPath(); c.arc(0, 0, r, 0, TAU);
+  if (shade > .01) {
+    c.fillStyle = '#B01A14'; c.fill(); c.clip();
+    c.beginPath(); c.arc(-.2 * r * shade, -.24 * r * shade, r * (1 - .02 * shade), 0, TAU); c.fillStyle = C.red; c.fill();
+    c.globalAlpha = shade; c.beginPath(); c.ellipse(-.38 * r, -.44 * r, .2 * r, .13 * r, -.7, 0, TAU); c.fillStyle = C.paper; c.fill();
+  } else { c.fillStyle = C.red; c.fill(); }
+  c.restore();
+}
+function burst(c, x, y, t, col, r0, reach) {
+  if (t <= 0 || t >= .8) return;
+  const p = t / .8, a = r0 + reach * outCubic(p), z = r0 + reach * outCubic(max(0, (p - .3) / .7));
+  c.strokeStyle = col; c.lineCap = 'round'; c.lineWidth = 11 * (1 - p); c.beginPath();
+  for (let i = 0; i < 10; i++) { const an = (i + .5) / 10 * TAU; c.moveTo(x + cos(an) * z, y + sin(an) * z); c.lineTo(x + cos(an) * a, y + sin(an) * a); }
+  c.stroke();
+}
+const hitSq = (b, hits) => { let q = 0; for (const h of hits) { const d = b - h; if (d >= 0 && d < .35) q = max(q, exp(-d * 14)); else if (d < 0 && d > -.04) q = max(q, 1 + d / .04); } return q; };
+
+/* ════════════════ ACT 1: the world (beats 0–20) ════════════════ */
+const S = 540, RW = S * .62, ARC = PI * S / 4;
+const RIB = [[1, C.ink], [.86, C.pink], [.56, C.paper], [.3, C.lemon]];
+
+/* the ribbon's route is a walk through a Truchet grid, so the pattern that
+   later fills the screen continues the drawn line exactly */
+const GX = XI - S / 2, GY = YI - S;
+const C0 = { x: GX + 1.5 * S, y: GY - .5 * S };
+const arcs = [], pathTop = {};
+{
+  const HD = [[0, -1], [1, 0], [0, 1], [-1, 0]]; let h = 0, px = XI, py = YI;
+  for (const turn of 'RLLLRRLRRRLLRRL') {
+    const h2 = (h + (turn === 'R' ? 1 : 3)) % 4, mx = px + HD[h][0] * S / 2, my = py + HD[h][1] * S / 2;
+    const qx = HD[h2][0] - HD[h][0], qy = HD[h2][1] - HD[h][1];           // corner the arc turns around
+    const cx = mx + qx * S / 2, cy = my + qy * S / 2;
+    arcs.push({ cx, cy, a0: Math.atan2(py - cy, px - cx), d: turn === 'R' ? 1 : -1 });
+    const i = round((mx - GX) / S - .5), j = round((my - GY) / S - .5);
+    pathTop[i + ',' + j] = qx > 0 ? (qy > 0 ? 0 : 270) : (qy > 0 ? 90 : 180); // latest pass sits on top
+    px = mx + HD[h2][0] * S / 2; py = my + HD[h2][1] * S / 2; h = h2;
+  }
+}
+const PLEN = arcs.length * ARC, PEND = 8.3;
+const sOf = b => { const u = prog(b, 4, PEND); return PLEN * (.55 * u + .45 * smooth(u)); };
+function pathAt(s) {
+  const i = min(arcs.length - 1, floor(s / ARC)), a = arcs[i], an = a.a0 + a.d * (s / ARC - i) * PI / 2;
+  return { x: a.cx + cos(an) * S / 2, y: a.cy + sin(an) * S / 2, dir: an + a.d * PI / 2 };
+}
+
+/* one tile, pre-drawn */
+const tile = document.createElement('canvas'); tile.width = tile.height = 512;
+{
+  const t = tile.getContext('2d'); t.scale(512 / S, 512 / S);
+  t.fillStyle = C.blue; t.fillRect(0, 0, S, S);
+  for (const [x, y] of [[0, 0], [S, S]]) for (const [f, col] of RIB) { t.beginPath(); t.arc(x, y, S / 2, 0, TAU); t.lineWidth = RW * f; t.strokeStyle = col; t.stroke(); }
+}
+const SIDE = [.3, .56].map(k => [[1 / .62, C.blue], ...RIB].map(([f, col]) => [f * .62, mixHex(col, C.ink, k)]));
+
+/* camera */
+const cam = {};
+function setCam(b) {
+  const k = keys(b, [[0, 1], [.5, 1], [3.6, 1.06], [4.1, 1.04], [5.2, .74], [7, .6], [8.8, .42], [11.6, .4], [13.4, .25], [15.5, .268], [17, .252], [19, .275], [20, .3]]);
+  let x = 0, y = 0;
+  if (b > 3.9 && b < 8.8) {
+    let ax = 0, ay = 0, wt = 0;
+    for (let i = 0; i < 9; i++) { const w = sin((i + 1) / 10 * PI), p = pathAt(sOf(b - .6 + i * .175)); ax += p.x * w; ay += p.y * w; wt += w; }
+    const f = smooth(prog(b, 3.9, 5)), g = smooth(prog(b, 7, 8.8));
+    x = lerp(ax / wt * f, C0.x, g); y = lerp(ay / wt * f, C0.y, g);
+  } else if (b >= 8.8) { x = C0.x; y = C0.y; }
+  const el = keys(b, [[11.6, 90], [13.3, 36], [15.5, 33], [17.5, 30], [19, 38], [20, 40]]) * PI / 180;
+  const az = keys(b, [[11.4, 0], [13.3, 45], [15.6, 58], [16.6, 132], [18.6, 150], [20, 172]]) * PI / 180 - .16 * sin(PI * prog(b, 4.2, 8.8));
+  cam.k = k; cam.x = x; cam.y = y; cam.z = keys(b, [[11.6, 0], [13.4, 170]]); cam.el = el;
+  cam.sa = sin(az); cam.ca = cos(az); cam.se = sin(el); cam.ce = el > 1.5707 ? 0 : cos(el);
+  cam.A = k * cam.ca; cam.C = -k * cam.sa; cam.B = k * cam.sa * cam.se; cam.D = k * cam.ca * cam.se;
+}
+const prj = (x, y, z) => { const dx = x - cam.x, dy = y - cam.y; return [cam.A * dx + cam.C * dy, cam.B * dx + cam.D * dy - (z - cam.z) * cam.k * cam.ce]; };
+function plane(c, z) { c.transform(cam.A, cam.B, cam.C, cam.D, -(cam.A * cam.x + cam.C * cam.y), -(cam.B * cam.x + cam.D * cam.y) - (z - cam.z) * cam.k * cam.ce); }
+
+/* the dot's landings, one per beat: [beat, column i, column j] */
+const LAND = [[9, 1, 0], [10, -1, -1], [11, 0, 1], [12, 1, -1], [13, -1, 0], [14, 1, 1], [15, 0, -1], [16, -1, 1], [17, 1, 0], [18, -1, -1], [19, 0, 0]];
+/* the city's choreography: each formation spreads out from where the dot lands */
+const FORM = [
+  [12, (i, j) => max(0, 1.7 - .5 * hypot(i, j))],
+  [14, (i, j) => (i + j) & 1 ? 1.05 : 0],
+  [15, (i, j) => (i + j + 6) * .16],
+  [16, (i, j) => [0, .35, .85, 1.55][max(abs(i), abs(j))]],
+  [17, (i, j, b) => .75 + .72 * sin(i * 1.05 + j * .6 - (b - 17) * 3.2)],
+  [18, (i, j) => .1 + 1.7 * hash(i + 3, j + 9)],
+  [19, () => 0]
+].map(([t, f]) => { const l = LAND.find(l => l[0] === t); return { t, f, i: l[1], j: l[2] }; });
+function hgt(i, j, b) {
+  if (b <= 12) return 0;
+  let h = 0;
+  for (const F of FORM) { if (b <= F.t) break; const d = F.t + .06 * hypot(i - F.i, j - F.j); h += (F.f(i, j, b) - h) * outBack(prog(b, d, d + .75), 1.5); }
+  for (const l of LAND) { if (l[0] < 12) continue; const d = hypot(i - l[1], j - l[2]), t = b - l[0] - .06 * d; if (t > 0 && t < 2) h -= .4 * exp(-4 * t - .6 * d) * sin(9 * t); }
+  if (!i && !j && b > 19) h += -.5 * smooth(prog(b, 19, 19.24)) + 3.4 * outCubic(prog(b, 19.3, 19.6));
+  return h;
+}
+
+/* dot: beats 0–4, bouncing over the word */
+const HOPS = [[.5, PX, PY], [1.5, -591.5, TOP], [2, -220, TOP], [2.5, -7.6, TTOP], [3, XI, TOP]], HA = [330, 170, 165, 190], HITS1 = [1.5, 2, 2.5, 3];
+function s1dot(b) {
+  if (b < .5) { const a = smooth(prog(b, .1, .4)) * (1 - prog(b, .42, .5)); return { x: PX, y: PY + R0 * .36 * a, sq: a }; }
+  if (b < 3) {
+    let i = 0; while (b >= HOPS[i + 1][0]) i++;
+    const a = HOPS[i], z = HOPS[i + 1], p = (b - a[0]) / (z[0] - a[0]);
+    return { x: lerp(a[1], z[1], p), y: lerp(a[2], z[2], p) - 4 * HA[i] * p * (1 - p), sq: hitSq(b, HITS1) };
+  }
+  const t = b - 3, pr = press(b);
+  return { x: XI, y: YI + 22 * exp(-4.5 * t) * cos(13 * t) + 87 * pr, sq: max(hitSq(b, HITS1), pr * .7) };
+}
+const DOT_R = [[4, 44], [4.9, 80], [8.3, 92], [9, 125], [12, 130], [13.4, 195], [19, 205]];
+function worldDot(b) {
+  const R = keys(b, DOT_R);
+  if (b < 4) { const d = s1dot(b); return { x: d.x, y: d.y, z: 0, R, sq: d.sq }; }
+  if (b < PEND) { const p = pathAt(sOf(b)); return { x: p.x, y: p.y, z: 0, R, sq: 0 }; }
+  if (b < 9) { const p = (b - PEND) / (9 - PEND); return { x: C0.x + S * lerp(.5, 1, p), y: C0.y, z: 1500 * p * (1 - p), R, sq: hitSq(b, [9]) }; }
+  if (b >= 19) return { x: C0.x, y: C0.y, z: hgt(0, 0, b) * S, R, sq: max(hitSq(b, [19]), .7 * prog(b, 19.05, 19.24) * (1 - prog(b, 19.28, 19.33))) };
+  const n = floor(b) - 9, a = LAND[n], z = LAND[n + 1], p = b - a[0];
+  let h = lerp(hgt(a[1], a[2], a[0]), hgt(z[1], z[2], z[0]), p) * S + 4 * 1.45 * S * p * (1 - p);
+  if (p < .45) h = max(h, hgt(a[1], a[2], b) * S);
+  return { x: C0.x + S * lerp(a[1], z[1], p), y: C0.y + S * lerp(a[2], z[2], p), z: h, R, sq: hitSq(b, [a[0], z[0]]) };
+}
+function dotScreen(b) {
+  setCam(b); const d = worldDot(b), lift = 1 - Math.pow(cam.se, 8);
+  const [x, y] = prj(d.x, d.y, d.z + d.R * lift);
+  return { d, x, y, lift, r: d.R * cam.k * (1 + (b > PEND ? .0007 * d.z * (1 - lift) : 0)) };
+}
+
+let CELLS = [];
+function buildCells() {
+  CELLS = [];
+  const nx = clamp(Math.ceil(W / 2 / (.4 * S) + 1), 4, 13), ny = clamp(Math.ceil(H / 2 / (.4 * S) + 1), 4, 13);
+  for (let j = -ny; j <= ny; j++) for (let i = -nx; i <= nx; i++) {
+    const t = pathTop[(i + 1) + ',' + (j - 1)], isl = abs(i) <= 3 && abs(j) <= 3;
+    CELLS.push({ i, j, isl, x: C0.x + i * S, y: C0.y + j * S, base: (t === undefined ? floor(hash(i, j) * 4) * 90 : t) * PI / 180,
+      pop: 7.3 + min(.9, .13 * hypot(i, j)), fall: 11.75 + .75 * hash(j + 5, i - 2), z: 0, key: 0 });
+  }
+}
+const RIPPLE = [[9, 1, 0, 1], [10, -1, -1, -1], [11, 0, 1, 1]];
+
+function drawRibbon(c, b) {
+  const s = sOf(b), full = smooth(prog(b, 6.2, 7.2));
+  const wAt = q => RW * lerp(lerp(.22, 1, smooth(clamp(q / (ARC * 1.3)))), 1, full);
+  c.lineCap = 'butt';
+  for (let i = 0; i < arcs.length; i++) {
+    const f = min(1, s / ARC - i); if (f <= 0) break;
+    const a = arcs[i], n = i < 2 && full < 1 ? 14 : 1;
+    for (let p = 0; p < n; p++) {
+      const g0 = f * p / n, g1 = f * (p + 1) / n, w = wAt((i + (g0 + g1) / 2) * ARC);
+      c.beginPath(); c.arc(a.cx, a.cy, S / 2, a.a0 + a.d * (g0 * PI / 2 - .006), a.a0 + a.d * (g1 * PI / 2 + .006), a.d < 0);
+      for (const [k, col] of RIB) { c.lineWidth = w * k; c.strokeStyle = col; c.stroke(); }
+    }
+  }
+  const cap = 1 - smooth(prog(b, PEND, PEND + .2));
+  if (cap > 0 && s > 0) {
+    const h = pathAt(min(s, PLEN - .01)), r = wAt(s) / 2 * cap;
+    for (const [k, col] of RIB) { c.beginPath(); c.arc(h.x, h.y, r * k, h.dir - PI / 2, h.dir + PI / 2); c.fillStyle = col; c.fill(); }
+  }
+}
+function face(c, x, y, ex, ey, hh, set) { // a column side: unit square mapped onto the screen
+  if (abs(ex) < .4 || hh < .4) return;
+  c.save(); c.transform(ex, ey, 0, hh, x, y);
+  for (const [f, col] of set) { const w = f >= .99 ? 1.008 : f; c.fillStyle = col; c.fillRect(.5 - w / 2, 0, w, 1); }
+  c.restore();
+}
+
+const LIFT = 19.33;
+function world(c, b) {
+  const pv = dotScreen(b > .012 ? b - .012 : 0);
+  const launch = b >= LIFT ? dotScreen(LIFT) : null;
+  const ds = dotScreen(b), d = ds.d;                        // leaves the camera set at b
+  const vx = b > .012 ? (ds.x - pv.x) / .012 : 0, vy = b > .012 ? (ds.y - pv.y) / .012 : 0;
+
+  c.fillStyle = b < 9 ? C.paper : C.pink; c.fillRect(-W / 2 - 2, -H / 2 - 2, W + 4, H + 4);
+
+  /* the word */
+  if (b < 9) {
+    c.save(); plane(c, 0);
+    if (b < 1.2) drawCaption(c, i => 1 - smooth(prog(b, .12 + .02 * i, .5 + .02 * i)));
+    let ls;
+    if (b < 1.7) { const A = geoWord(CLAUDE, qClaude(b)), M = geoWord(MOTION, qMotion(b)); ls = A.map((g, k) => morph(g, M[k], inOut(prog(b, .42 + .1 * k, 1.08 + .1 * k)))); }
+    else ls = geoWord(MOTION, qMotion(b));
+    drawLetters(c, ls, k => 1 - smooth(prog(b, .25 + .1 * k, .85 + .1 * k)));
+    /* spacing chart: the dot leaves its in-betweens behind */
+    if (b < 4) {
+      c.fillStyle = C.pink;
+      for (let g = floor(b * 14); g > b * 14 - 14; g--) {
+        const t = g / 14; if (t < .5 || t > 3) continue;
+        const p = s1dot(t), q = 1 - (b - t); c.beginPath(); c.arc(p.x, p.y, 17 * q, 0, TAU); c.fill();
+      }
+      for (const h of HOPS.slice(1)) burst(c, h[1], h[2] + R0, b - h[0], C.pink, 56, 80);
+    }
+    c.restore();
+  }
+
+  /* shock rings on the floor under the city */
+  if (b > 12.6) {
+    c.save(); plane(c, -.9 * S);
+    for (let n = 0; n < LAND.length; n++) {
+      const t = (b - LAND[n][0]) / 1.6; if (LAND[n][0] < 13 || t <= 0 || t >= 1) continue;
+      c.beginPath(); c.arc(C0.x, C0.y, 1700 + 3300 * outCubic(t), 0, TAU);
+      c.lineWidth = 300 * (1 - t); c.strokeStyle = n & 1 ? C.paper : C.lemon; c.stroke();
+    }
+    c.restore();
+  }
+
+  /* tiles → columns */
+  const top = cam.el > 1.4, showBall = b < LIFT; let ballDone = false;
+  if (b > 7.3) {
+    const depth = .9 * S * smooth(prog(b, 12.05, 12.9)), bk = (d.x - cam.x) * cam.sa + (d.y - cam.y) * cam.ca;
+    const ui = round((d.x - C0.x) / S), uj = round((d.y - C0.y) / S);
+    for (const q of CELLS) {
+      q.key = (q.x - cam.x) * cam.sa + (q.y - cam.y) * cam.ca;
+      q.z = q.isl ? hgt(q.i, q.j, b) * S : b > q.fall ? -2600 * (b - q.fall) * (b - q.fall) : 0;
+    }
+    const list = b > 11.4 ? CELLS.slice().sort((m, n) => m.key - n.key) : CELLS;
+    for (const q of list) {
+      if (showBall && !ballDone && !top && q.isl && q.key > bk + .5 * S && q.z > d.z - d.R * .2) { ball(); ballDone = true; }
+      let ps = 1, an = q.base;
+      if (b < 9) { const p = prog(b, q.pop, q.pop + .8); if (p <= 0) continue; ps = outBack(p, 1.3); an -= (1 - outCubic(p)) * PI / 2; }
+      if (!q.isl && b > q.fall) { ps *= 1 - (b - q.fall) / 1.1; if (ps <= .01) continue; an += (b - q.fall) * 1.2; }
+      if (b >= 9) for (const [t, i, j, dir] of RIPPLE) {
+        const t0 = t + .07 * hypot(q.i - i, q.j - j), p = prog(b, t0, t0 + .75);
+        if (p > 0) an += dir * PI / 2 * inOutBack(p, 1.3);
+        if (p > 0 && p < 1) ps *= 1 - .17 * sin(PI * p);
+      }
+      const [sx, sy] = prj(q.x, q.y, q.z);
+      const rad = S * cam.k * .75; // cull
+      if (sx < -W / 2 - rad || sx > W / 2 + rad || sy < -H / 2 - rad * 5 || sy > H / 2 + rad) continue;
+      if (q.isl && depth > 1) {
+        const hh = (q.z + depth) * cam.k * cam.ce, fx = cam.sa > 0 ? .5 : -.5, fy = cam.ca > 0 ? .5 : -.5;
+        const p = prj(q.x + fx * S, q.y - S / 2, q.z), r = prj(q.x - S / 2, q.y + fy * S, q.z);
+        face(c, p[0], p[1], cam.C * S, cam.D * S, hh, SIDE[0]);
+        face(c, r[0], r[1], cam.A * S, cam.B * S, hh, SIDE[1]);
+      }
+      c.save(); plane(c, q.z); c.translate(q.x, q.y);
+      if (showBall && !top && q.i === ui && q.j === uj) {
+        c.save(); c.rotate(an); c.scale(S / 512 * 1.006 * ps, S / 512 * 1.006 * ps); c.drawImage(tile, -256, -256); c.restore();
+        const g = max(0, d.z - q.z); // contact shadow, clipped to its column
+        c.beginPath(); c.rect(-S / 2, -S / 2, S, S); c.clip();
+        c.globalAlpha = .5 * exp(-g / 900); c.fillStyle = C.ink; c.beginPath(); c.arc(d.x - q.x, d.y - q.y, d.R * (1 - .35 * min(1, g / 800)), 0, TAU); c.fill();
+      } else { const k = S / 512 * 1.006 * ps; c.rotate(an); c.scale(k, k); c.drawImage(tile, -256, -256); }
+      c.restore();
+    }
+  }
+  if (b > 4 && b < 9) { c.save(); plane(c, 0); drawRibbon(c, b); c.restore(); }
+
+  if (showBall && !ballDone) {
+    if (top && b > PEND) { // cast shadow, seen from above
+      c.save(); plane(c, 0); c.globalAlpha = .34; c.fillStyle = C.ink;
+      c.beginPath(); c.arc(d.x + d.z * .3 + 16, d.y + d.z * .38 + 20, d.R * 1.02, 0, TAU); c.fill(); c.restore();
+    }
+    ball();
+  }
+  function ball() { drawBall(c, ds.x, ds.y, ds.r, { vx, vy, sq: d.sq * (top ? 1 : .8), shade: ds.lift, flat: top && b > PEND }); }
+
+  /* the dot leaps into the lens */
+  if (launch) {
+    const p = prog(b, LIFT, 19.98), e = p * p * (.4 + .6 * p), r = launch.r * Math.pow(hypot(W, H) / 2 * 1.06 / launch.r, e);
+    drawBall(c, launch.x * (1 - e), launch.y * (1 - e) - 260 * sin(PI * p) * (1 - p), r, { shade: launch.lift * (1 - prog(b, 19.5, 19.8)) });
+  }
+}
+
+/* ════════════════ ACT 2: type (beats 20–32) ════════════════ */
+const ROWS = [
+  { t: 'TIMING', h: 1, bg: C.lemon, fg: C.ink },
+  { t: 'PACING', h: 3, bg: C.pink, fg: C.blue },
+  { t: 'WEIGHT', h: 2, bg: C.blue, fg: C.paper },
+  { t: 'EASING', h: 3, bg: C.ink, fg: C.pink },
+  { t: 'DESIGN', h: 3, bg: C.paper, fg: C.ink }
+];
+const UW = { T: 1, I: 0, M: 1.7, N: 1.2, G: 1.08, P: .98, A: 1.08, C: 1, W: 1.7, E: .9, H: 1.08, S: 1, D: 1.05 };
+const AT = [20.75, 22, 23, 24, 25], OUT = 26, HOP = .32;
+const eRow = (r, b) => r === 0 ? 1 : r > 4 ? 0 : outBack(prog(b, AT[r] - .1, AT[r] + .45), 1.1);
+
+function rowLay(r, b) {
+  const E = inOut(prog(b, 25.8, 26.5)), g = []; let tot = 0, y = -H / 2;
+  for (let i = 0; i < 5; i++) { const v = max(0, .5 + 5 * (eRow(i, b) - eRow(i + 1, b))) * (i < 4 ? 1 - E : 1); g.push(v); tot += v; }
+  for (let i = 0; i < r; i++) y += g[i] / tot * H;
+  const h = g[r] / tot * H, pad = min(44, h * .17), s = min(88, h * .16), Hc = max(1, h - 2 * pad - s), row = ROWS[r];
+  const gap = s + min(30, 8 + s), mx = 60 + s / 2, avail = W - 2 * mx - 5 * gap, act = clamp(eRow(r, b) - eRow(r + 1, b));
+  const u = [...row.t].map((c, k) => UW[c] * (1 + .55 * knock(b - AT[r] - .08 * abs(k - row.h)) + .1 * act * sin(b * PI - k * 1.1)));
+  const sum = u.reduce((a, v) => a + v, 0); let x = -W / 2 + mx;
+  const xs = [], ws = [];
+  for (const v of u) { const w = v / sum * avail; xs.push(x); ws.push(w); x += w + gap; }
+  return { y, h, s, Hc, base: y + h - pad - s / 2, xs, ws };
+}
+function tittle(r, b) { const L = rowLay(r, b), R = max(46, L.s * .68); return { x: L.xs[ROWS[r].h], y: L.base - L.Hc - L.s / 2 + R, r: R }; }
+
+/* closing flourish: a loop round the name that lands as its full stop */
+let loop = [0, 0, 1, 1], loopL = 1, loopR = 60;
+function buildLoop() {
+  const p = tittle(4, OUT); loopR = p.r;
+  const P = [[p.x, p.y], [-330, -420], [-815, -260], [-820, 230], [-240, 405], [470, 385], [890, 190], [880, -215], [780, -365], [692, -250], [PX, PY]], o = [];
+  for (let i = 0; i < P.length - 1; i++) {
+    const a = P[max(0, i - 1)], q = P[i], z = P[i + 1], e = P[min(P.length - 1, i + 2)];
+    for (let k = i ? 1 : 0; k <= 26; k++) {
+      const t = k / 26, t2 = t * t, t3 = t2 * t;
+      for (const m of [0, 1]) o.push(.5 * (2 * q[m] + (z[m] - a[m]) * t + (2 * a[m] - 5 * q[m] + 4 * z[m] - e[m]) * t2 + (3 * q[m] - a[m] - 3 * z[m] + e[m]) * t3));
+    }
+  }
+  loop = o; loopL = plen(o);
+}
+const glide = u => .35 * u + .65 * smooth(u);
+const HITS2 = [20.75, 22, 23, 24, 25, 28, 30.5];
+function hero(b) {
+  const sq = hitSq(b, HITS2);
+  if (b < AT[0]) {
+    const e = inOut(prog(b, 20.04, AT[0])), t = tittle(0, b), R = hypot(W, H) / 2 * 1.06;
+    return { x: t.x * e, y: t.y * e, r: R * Math.pow(t.r / R, e), sq: 0 };
+  }
+  if (b < OUT) {
+    let r = 0; while (r < 4 && b >= AT[r + 1]) r++;
+    const a = tittle(r, b);
+    if (r < 4 && b > AT[r + 1] - HOP) {
+      const p = prog(b, AT[r + 1] - HOP, AT[r + 1]), z = tittle(r + 1, b);
+      return { x: lerp(a.x, z.x, p), y: lerp(a.y, z.y, p) - 640 * p * (1 - p), r: lerp(a.r, z.r, p), sq };
+    }
+    return { x: a.x, y: a.y, r: a.r, sq: sq * .8 };
+  }
+  if (b < 28) { const [x, y] = at(loop, loopL * glide(prog(b, OUT, 28))); return { x, y, r: lerp(loopR, R0, smooth(prog(b, 26, 27.4))), sq: 0 }; }
+  const p = prog(b, 30, 30.5);
+  return { x: PX, y: PY + R0 * .36 * sq - 560 * p * (1 - p), r: R0, sq };
+}
+
+function type(c, b) {
+  c.fillStyle = C.paper; c.fillRect(-W / 2 - 2, -H / 2 - 2, W + 4, H + 4);
+  c.lineCap = c.lineJoin = 'round';
+  let design = null;
+  if (b < 27.6) for (let r = 0; r < 5; r++) {
+    const row = ROWS[r], L = rowLay(r, b);
+    if (L.h < 1) continue;
+    c.fillStyle = row.bg; c.fillRect(-W / 2 - 2, L.y - .5, W + 4, L.h + 1);
+    const ls = [...row.t].map((k, i) => ({ s: L.s, st: glyph(k, L.xs[i], L.base, L.ws[i], L.Hc, L.Hc, L.s) }));
+    if (r === 4 && b >= OUT) { design = ls; continue; }
+    if (L.h < 16) continue;
+    c.strokeStyle = c.fillStyle = row.fg; c.lineWidth = L.s; c.beginPath(); for (const l of ls) trace(c, l.st); c.stroke();
+    [...row.t].forEach((k, i) => {   // dots on the i's; the hero stands in for one of them
+      if (k !== 'I') return;
+      let v = 1;
+      if (i === row.h && b >= AT[r] - .02) { const out = r < 4 ? AT[r + 1] - HOP : OUT; v = b < out ? 0 : max(0, outBack(prog(b, out, out + .35))); }
+      if (v > .01) { c.beginPath(); c.arc(L.xs[i], L.base - L.Hc, L.s * .56 * v, 0, TAU); c.fill(); }
+    });
+  }
+  if (b >= OUT) {
+    /* ribbon */
+    const s1 = loopL * glide(prog(b, OUT, 28)), s0 = loopL * glide(prog(b, 26.6, 28.4));
+    if (s1 - s0 > 2) {
+      const p = sub(loop, s0, s1), w = 92 * min(1, (s1 - s0) / 420);
+      c.beginPath(); trace(c, [p]);
+      for (const [k, col] of RIB) { c.lineWidth = w * k; c.strokeStyle = col; c.stroke(); }
+    }
+    /* DESIGN → Claude */
+    const N = geoWord(CLAUDE, qClaude(b));
+    const ls = design ? N.map((g, k) => morph(design[k], g, inOut(prog(b, OUT + .06 * k, OUT + .8 + .06 * k)))) : N;
+    drawLetters(c, ls, k => max(0, outBack(prog(b, 28 + .09 * (5 - k), 28.5 + .09 * (5 - k)), 2)));
+    if (b > 28) { drawCaption(c, i => outCubic(prog(b, 28.1 + .045 * i, 28.6 + .045 * i))); burst(c, PX, PY, b - 28, C.red, 62, 110); }
+  }
+  const h = hero(b), q = b > 20.02 ? hero(b - .012) : h, f = b > AT[0] ? 1 / .012 : 0;
+  drawBall(c, h.x, h.y, h.r, { vx: (h.x - q.x) * f, vy: (h.y - q.y) * f, sq: h.sq });
+}
+
+/* ── frame: true motion blur by averaging sub-frames across the shutter ── */
+let quality = 4;
+const SHUTTER = (1 / 80) / BS;
+function draw(c, b) { c.setTransform(unit, 0, 0, unit, cw / 2, ch / 2); c.globalAlpha = 1; (b < 20 ? world : type)(c, b); }
+function frame(t) {
+  const b = clamp(t / BS, 0, BEATS) % BEATS, still = (b > 29.7 && b < 29.95) || b > 31.7 || b < .08, n = still ? 1 : quality;
+  if (n === 1) { draw(ctx, b); return; }
+  for (let k = 0; k < n; k++) {
+    draw(bctx, (b + ((k + .5) / n - .5) * SHUTTER + BEATS) % BEATS);
+    ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalAlpha = 1 / (k + 1); ctx.drawImage(buf, 0, 0);
+  }
+  ctx.globalAlpha = 1;
+}
+function resize() {
+  const iw = max(2, innerWidth), ih = max(2, innerHeight); let d = min(devicePixelRatio || 1, 2);
+  d = min(d, Math.sqrt(4.6e6 / (iw * ih))) * res;
+  cw = max(2, round(iw * d)); ch = max(2, round(ih * d));
+  stage.width = buf.width = cw; stage.height = buf.height = ch;
+  unit = min(cw / 1920, ch / 1080); W = cw / unit; H = ch / unit;
+  buildCells(); buildLoop();
+}
+
+/* ════════════════ SOUND: synthesised on the fly, same clock ════════════════ */
+async function renderScore() {
+  const SR = 44100, TAIL = 2, OA = window.OfflineAudioContext || window.webkitOfflineAudioContext;
+  const ac = new OA(2, (DUR + TAIL) * SR, SR), T = b => b * BS, hz = m => 440 * Math.pow(2, (m - 69) / 12);
+  const out = ac.createDynamicsCompressor(); out.threshold.value = -14; out.ratio.value = 4; out.attack.value = .004; out.release.value = .16; out.connect(ac.destination);
+  const noise = ac.createBuffer(1, SR * 2, SR); { const d = noise.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; }
+  const ir = ac.createBuffer(2, SR * 1.4, SR); for (let k = 0; k < 2; k++) { const d = ir.getChannelData(k); for (let i = 0; i < d.length; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / d.length, 3.2); }
+  const verb = ac.createConvolver(), vg = ac.createGain(); verb.buffer = ir; vg.gain.value = .5; verb.connect(vg); vg.connect(out);
+  const env = (t, a, peak, d, wet = 0, pan = 0) => {
+    const g = ac.createGain(), p = ac.createStereoPanner(); g.gain.setValueAtTime(.0001, t); g.gain.linearRampToValueAtTime(peak, t + a); g.gain.exponentialRampToValueAtTime(.0001, t + a + d);
+    p.pan.value = pan; g.connect(p); p.connect(out); if (wet) { const w = ac.createGain(); w.gain.value = wet; p.connect(w); w.connect(verb); } return g;
+  };
+  const osc = (type, f, t, d, to) => { const o = ac.createOscillator(); o.type = type; o.frequency.setValueAtTime(f, t); o.connect(to); o.start(t); o.stop(t + d); return o; };
+  const nz = (t, d, type, f, q, to) => { const s = ac.createBufferSource(), k = ac.createBiquadFilter(); s.buffer = noise; s.loop = true; k.type = type; k.frequency.setValueAtTime(f, t); k.Q.value = q; s.connect(k); k.connect(to); s.start(t, Math.random()); s.stop(t + d); return k; };
+  const kick = (b, v = 1) => { const t = T(b), o = osc('sine', 165, t, .4, env(t, .002, .95 * v, .3)); o.frequency.exponentialRampToValueAtTime(46, t + .1); nz(t, .03, 'highpass', 3000, .5, env(t, .001, .16 * v, .02)); };
+  const hat = (b, v = .1, d = .04, pan = 0) => { const t = T(b); nz(t, d + .03, 'highpass', 8200, .7, env(t, .001, v, d, 0, pan)); };
+  const clap = (b, v = .4) => { for (const o of [0, .011, .023]) { const t = T(b) + o; nz(t, .22, 'bandpass', 1700, 1.1, env(t, .001, v * (o ? .8 : .6), o > .02 ? .16 : .02, .35)); } };
+  const mallet = (b, m, v = .4, pan = 0) => { const t = T(b); osc('sine', hz(m), t, .8, env(t, .002, v, .42, .4, pan)); osc('sine', hz(m) * 3.98, t, .2, env(t, .001, v * .3, .08, .2, pan)); osc('triangle', hz(m) * 2, t, .4, env(t, .002, v * .16, .2, .2, pan)); };
+  const bass = (b, m, len = .42) => { const t = T(b), d = len * BS, g = env(t, .005, .34, d), f = ac.createBiquadFilter(); f.type = 'lowpass'; f.Q.value = 5; f.frequency.setValueAtTime(1100, t); f.frequency.exponentialRampToValueAtTime(190, t + d); f.connect(g); osc('sawtooth', hz(m), t, d + .05, f); osc('sine', hz(m - 12), t, d + .05, env(t, .005, .34, d)); };
+  const stab = (b, ms, d = .3, v = .11) => { const t = T(b), f = ac.createBiquadFilter(); f.type = 'lowpass'; f.Q.value = 1.5; f.frequency.setValueAtTime(4600, t); f.frequency.exponentialRampToValueAtTime(600, t + d); f.connect(env(t, .004, v, d, .5)); for (const m of ms) for (const c of [-8, 8]) osc('sawtooth', hz(m), t, d + .1, f).detune.value = c; };
+  const whoosh = (a, z, f0, f1, v = .26) => { const t = T(a), e = T(z), g = ac.createGain(); g.gain.setValueAtTime(.0001, t); g.gain.exponentialRampToValueAtTime(v, e - .02); g.gain.linearRampToValueAtTime(.0001, e + .05); g.connect(out); const s = ac.createGain(); s.gain.value = .3; g.connect(s); s.connect(verb); nz(t, e - t + .06, 'bandpass', f0, 1.3, g).frequency.exponentialRampToValueAtTime(f1, e); };
+  const zip = (b, f0, f1, d = .16, v = .2) => { const t = T(b); osc('triangle', f0, t, d + .05, env(t, .004, v, d, .3)).frequency.exponentialRampToValueAtTime(f1, t + d); };
+  const boom = (b, v = .9) => { const t = T(b), o = osc('sine', 120, t, 1.3, env(t, .003, v, 1.1, .3)); o.frequency.exponentialRampToValueAtTime(34, t + .5); nz(t, .7, 'lowpass', 1500, .5, env(t, .002, .4 * v, .5, .6)).frequency.exponentialRampToValueAtTime(120, t + .5); };
+
+  // 0–4 the word
+  zip(.5, 260, 900); [[1.5, 69], [2, 72], [2.5, 76], [3, 81]].forEach(([b, m], i) => { mallet(b, m, .5, -.5 + i * .3); kick(b, .55); });
+  hat(3.5, .07); hat(3.75, .09); whoosh(3.2, 4, 300, 3200, .16); zip(4, 200, 1500, .24, .24);
+  // 4–12 ribbon and tiles, 12–19 city
+  const root = b => b < 8 ? 45 : b < 12 ? 41 : b < 16 ? 45 : 43;
+  const chord = b => b < 8 ? [57, 60, 64, 67] : b < 12 ? [53, 57, 60, 64] : b < 16 ? [57, 60, 64, 69] : [55, 59, 62, 67];
+  for (let b = 4; b < 19; b++) {
+    kick(b); hat(b + .5, .15, .09); hat(b + .25, .05, .03, .4); hat(b + .75, .06, .03, -.4);
+    if (b % 2) clap(b, .32);
+    bass(b + .5, root(b)); bass(b + .75, root(b) + (b % 4 === 3 ? 7 : 12), .22);
+    if (b >= 12) stab(b + (b % 2 ? .5 : .75), chord(b), .16, .06);
+  }
+  const run = [69, 72, 76, 79, 81, 79, 76, 72, 74, 76, 79, 84, 81, 79, 76, 74, 72, 76];
+  run.forEach((m, i) => mallet(4.02 + i * .25, m, .17, sin(i) * .6));
+  for (const [b, , ] of RIPPLE) for (let i = 0; i < 8; i++) hat(b + .1 + i * .09, .13 * (1 - i / 9), .018, (i / 7 - .5) * 1.4);
+  LAND.forEach(([b], i) => mallet(b, [76, 72, 79, 76, 81, 84, 79, 83, 86, 79, 74][i], .46, (i % 3 - 1) * .4));
+  whoosh(8, 9, 400, 2600, .12); whoosh(11.6, 13, 200, 1800, .15); whoosh(15.8, 16.6, 500, 4200, .14);
+  zip(19.3, 90, 1900, .3, .3); whoosh(19.1, 20, 250, 7000, .34);
+  // 20–26 type: one stab per word
+  boom(20); mallet(20.75, 81, .5);
+  [[20.75, [57, 64, 69, 72]], [22, [53, 60, 65, 69]], [23, [55, 62, 67, 71]], [24, [57, 64, 69, 72]], [25, [59, 65, 67, 74]]].forEach(([b, c], i) => {
+    kick(b); clap(b, .36); stab(b, c, .34, .13); bass(b + .02, c[0] - 12, .7); mallet(b, c[3] + 12, .34);
+    for (const o of i ? [.5, .75] : [.5]) { hat(b + o, .12, .05); bass(b + o, c[0] - 12, .2); } if (i < 4) zip(AT[i + 1] - HOP, 420, 980, .12, .12);
+  });
+  kick(21.5, .8); hat(21.75, .1);
+  // 26–32 the name
+  whoosh(26, 28, 260, 5200, .24); for (let i = 0; i < 8; i++) mallet(26 + i * .25, [72, 76, 79, 84, 83, 79, 76, 86][i], .2, i / 4 - 1); kick(26, .8); kick(27, .8); hat(27.5, .1); hat(27.75, .12);
+  boom(28); clap(28, .3); mallet(28, 84, .55, .3); stab(28, [48, 55, 60, 64, 67, 71], 1.5, .1); bass(28.02, 36, 2.6);
+  for (let i = 0; i < 6; i++) mallet(28.12 + i * .1, [84, 79, 76, 72, 67, 64][i], .13, .5 - i * .2);
+  zip(30, 380, 820, .12, .1); mallet(30.5, 88, .4, .3); mallet(30.5, 72, .26, .3); kick(30.5, .5);
+
+  const src = await new Promise((ok, no) => { ac.oncomplete = e => ok(e.renderedBuffer); const p = ac.startRendering(); if (p && p.catch) p.catch(no); });
+  let pk = .001; const N = DUR * SR, data = [0, 1].map(k => { const s = src.getChannelData(k), o = s.slice(0, N); for (let i = N; i < s.length; i++) o[i - N] += s[i]; for (const v of o) if (abs(v) > pk) pk = abs(v); return o; });
+  return { data: data.map(d => d.map(v => v * .86 / pk)), SR };
+}
+
+/* ── transport ── */
+const $ = id => document.getElementById(id), playB = $('play'), seekB = $('seek'), sndB = $('snd');
+let playing = true, base = performance.now(), held = 0, sound = false, AC = null, abuf = null, src = null, a0 = 0;
+const pos = () => playing ? ((performance.now() - base) / 1000) % DUR : held;
+function sync() {
+  if (src) { try { src.stop(); } catch (e) {} src.disconnect(); src = null; }
+  if (sound && playing && abuf) { src = AC.createBufferSource(); src.buffer = abuf; src.loop = true; src.connect(AC.destination); const p = pos(); src.start(0, p); a0 = AC.currentTime - p; }
+}
+function setPos(t) { held = t; base = performance.now() - t * 1000; sync(); }
+function setPlay(p) {
+  if (p === playing) return; const t = pos(); playing = p; setPos(t);
+  $('pi').setAttribute('d', p ? 'M3 2h4v14H3zM11 2h4v14h-4z' : 'M4 1.5v15L16 9z'); playB.setAttribute('aria-label', p ? 'Pause' : 'Play');
+}
+let busy = false;
+async function toggleSound() {
+  if (busy) return; busy = true; sound = !sound;
+  try {
+    if (sound) {
+      AC = AC || new (window.AudioContext || window.webkitAudioContext)(); const ready = AC.resume();
+      if (!abuf) { sndB.textContent = 'Loading'; const { data, SR } = await renderScore(); abuf = AC.createBuffer(2, data[0].length, SR); data.forEach((d, k) => abuf.getChannelData(k).set(d)); }
+      await ready;
+    }
+  } catch (e) { sound = false; console.error('Sound unavailable:', e); }
+  sndB.textContent = sound ? 'Sound on' : 'Sound off'; sndB.setAttribute('aria-pressed', sound); sync(); busy = false;
+}
+playB.onclick = () => setPlay(!playing); sndB.onclick = toggleSound; stage.onclick = () => setPlay(!playing);
+let drag = false;
+seekB.oninput = () => { drag = true; held = min(DUR - .001, +seekB.value); base = performance.now() - held * 1000; }; seekB.onchange = () => { drag = false; sync(); };
+let idleT; const wake = () => { document.body.classList.remove('idle'); clearTimeout(idleT); idleT = setTimeout(() => { if (playing) document.body.classList.add('idle'); }, 2200); };
+addEventListener('pointermove', wake); addEventListener('pointerdown', wake);
+addEventListener('keydown', e => {
+  if (e.metaKey || e.ctrlKey || e.altKey) return;
+  if (e.key === 'm' || e.key === 'M') toggleSound();
+  else if (e.key === ' ' && e.target.tagName !== 'BUTTON') { e.preventDefault(); setPlay(!playing); }
+  else if ((e.key === 'ArrowRight' || e.key === 'ArrowLeft') && e.target !== seekB) setPos((pos() + (e.key === 'ArrowRight' ? .25 : -.25) + DUR) % DUR);
+  else return; wake();
+});
+addEventListener('resize', resize);
+
+/* ── run, trading blur samples (then pixels) for frame rate if the machine needs it ── */
+let last = 0, avg = 16, seen = 0;
+function tick(now) {
+  const dt = now - last; last = now;
+  if (playing && dt > 0 && dt < 250) {
+    avg += (dt - avg) * .1;
+    if (++seen > 24 && avg > 21) { if (quality > 1) quality = quality > 2 ? 2 : 1; else if (res > .6 && cw > 1100) { res *= .75; resize(); } seen = 0; avg = 16; }
+  }
+  const t = pos();
+  if (src && playing && !drag) { // follow the audio clock if the two ever drift apart
+    let e = (AC.currentTime - a0) % DUR - t; if (e > DUR / 2) e -= DUR; if (e < -DUR / 2) e += DUR; if (abs(e) > .04) base -= e * 1000;
+  }
+  frame(t); if (!drag) seekB.value = t;
+  requestAnimationFrame(tick);
+}
+resize();
+window.reel = { seek: t => { setPlay(false); setPos(clamp(t, 0, DUR)); }, play: () => setPlay(true) };
+if (matchMedia('(prefers-reduced-motion: reduce)').matches) { setPlay(false); setPos(14.5); document.body.classList.remove('idle'); }
+requestAnimationFrame(t => { last = t; base = performance.now() - held * 1000; tick(t); });
+})();
+</script>
+</body>
+</html>

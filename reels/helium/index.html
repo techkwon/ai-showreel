@@ -1,0 +1,2455 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>MOTION — 2026 Showreel</title>
+<style>
+  *, *::before, *::after {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+    user-select: none;
+    -webkit-user-select: none;
+  }
+
+  :root {
+    --bg: #050507;
+    --ink: #f4f1ea;
+    --muted: rgba(244, 241, 234, 0.55);
+    --accent: #ff3b1f;
+    --volt: #d4ff00;
+    --glass: rgba(12, 12, 16, 0.72);
+    --border: rgba(255, 255, 255, 0.14);
+    --mono: "SF Mono", "Menlo", "Monaco", "Consolas", "Liberation Mono", monospace;
+    --sans: "Helvetica Neue", "SF Pro Display", -apple-system, BlinkMacSystemFont, "Segoe UI", Arial, sans-serif;
+  }
+
+  html, body {
+    width: 100%;
+    height: 100%;
+    background: var(--bg);
+    color: var(--ink);
+    font-family: var(--sans);
+    overflow: hidden;
+  }
+
+  .viewport {
+    position: fixed;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background:
+      radial-gradient(circle at 50% 45%, rgba(255, 59, 31, 0.05), transparent 55%),
+      #050507;
+    cursor: pointer;
+  }
+
+  canvas#stage {
+    display: block;
+    width: 100vw;
+    height: 100vh;
+    object-fit: contain;
+    background: #070709;
+    box-shadow: 0 28px 120px rgba(0, 0, 0, 0.85);
+  }
+
+  /* Subtle floating audio-enable chip (only shown if AudioContext is locked) */
+  .sound-pill {
+    position: fixed;
+    top: 18px;
+    left: 50%;
+    z-index: 30;
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding: 8px 16px;
+    border-radius: 999px;
+    border: 1px solid var(--border);
+    background: var(--glass);
+    backdrop-filter: blur(14px);
+    -webkit-backdrop-filter: blur(14px);
+    color: var(--ink);
+    font-family: var(--mono);
+    font-size: 11px;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    cursor: pointer;
+    transition: opacity 0.35s ease, transform 0.25s ease, border-color 0.25s ease;
+    opacity: 0;
+    pointer-events: none;
+    transform: translate(-50%, -6px);
+  }
+  .sound-pill.visible {
+    opacity: 1;
+    pointer-events: auto;
+    transform: translate(-50%, 0);
+  }
+  .sound-pill:hover {
+    border-color: var(--accent);
+    transform: translate(-50%, -1px);
+  }
+  .sound-pill .dot {
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: var(--accent);
+    box-shadow: 0 0 10px var(--accent);
+    animation: pulseDot 1.2s ease-in-out infinite;
+  }
+  @keyframes pulseDot {
+    0%, 100% { transform: scale(1); opacity: 1; }
+    50% { transform: scale(1.45); opacity: 0.55; }
+  }
+
+  /* Floating director control dock */
+  .dock-wrap {
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 25;
+    padding: 28px 24px 20px;
+    display: flex;
+    justify-content: center;
+    background: linear-gradient(to top, rgba(5, 5, 7, 0.72), transparent);
+    opacity: 0;
+    transform: translateY(10px);
+    transition: opacity 0.32s ease, transform 0.32s cubic-bezier(0.16, 1, 0.3, 1);
+    pointer-events: none;
+  }
+  .viewport:hover .dock-wrap,
+  .dock-wrap.show,
+  .dock-wrap:focus-within {
+    opacity: 1;
+    transform: translateY(0);
+    pointer-events: auto;
+  }
+
+  .dock {
+    width: min(860px, calc(100vw - 32px));
+    padding: 10px 16px;
+    border-radius: 14px;
+    border: 1px solid var(--border);
+    background: var(--glass);
+    backdrop-filter: blur(18px) saturate(140%);
+    -webkit-backdrop-filter: blur(18px) saturate(140%);
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    box-shadow: 0 18px 48px rgba(0, 0, 0, 0.55);
+  }
+
+  .ctrl-btn {
+    width: 32px;
+    height: 32px;
+    border-radius: 8px;
+    border: 1px solid transparent;
+    background: transparent;
+    color: var(--ink);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    flex-shrink: 0;
+    transition: background 0.2s ease, color 0.2s ease, border-color 0.2s ease;
+  }
+  .ctrl-btn:hover {
+    background: rgba(255, 255, 255, 0.1);
+    border-color: rgba(255, 255, 255, 0.16);
+  }
+  .ctrl-btn.active {
+    color: var(--volt);
+  }
+  .ctrl-btn svg {
+    width: 16px;
+    height: 16px;
+    display: block;
+  }
+
+  .scrubber-wrap {
+    position: relative;
+    flex: 1;
+    height: 28px;
+    display: flex;
+    align-items: center;
+    cursor: pointer;
+  }
+  .track {
+    position: relative;
+    width: 100%;
+    height: 4px;
+    border-radius: 99px;
+    background: rgba(255, 255, 255, 0.16);
+    overflow: visible;
+  }
+  .track-fill {
+    position: absolute;
+    left: 0;
+    top: 0;
+    bottom: 0;
+    width: 0%;
+    border-radius: 99px;
+    background: linear-gradient(90deg, var(--accent) 0%, #ff6a2b 68%, var(--volt) 100%);
+  }
+  .track-thumb {
+    position: absolute;
+    top: 50%;
+    left: 0%;
+    width: 12px;
+    height: 12px;
+    border-radius: 50%;
+    background: #fff;
+    border: 2px solid var(--accent);
+    transform: translate(-50%, -50%) scale(0.9);
+    transition: transform 0.16s ease;
+    box-shadow: 0 0 12px rgba(255, 59, 31, 0.65);
+  }
+  .scrubber-wrap:hover .track-thumb {
+    transform: translate(-50%, -50%) scale(1.2);
+  }
+  .act-tick {
+    position: absolute;
+    top: -4px;
+    width: 1px;
+    height: 12px;
+    background: rgba(255, 255, 255, 0.34);
+    pointer-events: none;
+  }
+
+  .timecode {
+    font-family: var(--mono);
+    font-size: 11px;
+    letter-spacing: 0.06em;
+    color: var(--ink);
+    white-space: nowrap;
+    flex-shrink: 0;
+    min-width: 96px;
+    text-align: center;
+  }
+  .timecode span.dim {
+    color: var(--muted);
+  }
+
+  .act-badge {
+    font-family: var(--mono);
+    font-size: 10px;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    padding: 4px 8px;
+    border-radius: 6px;
+    background: rgba(255, 59, 31, 0.16);
+    border: 1px solid rgba(255, 59, 31, 0.42);
+    color: #ffd8d1;
+    white-space: nowrap;
+    flex-shrink: 0;
+    min-width: 78px;
+    text-align: center;
+  }
+
+  .hint-bar {
+    position: fixed;
+    top: 20px;
+    left: 22px;
+    z-index: 20;
+    font-family: var(--mono);
+    font-size: 10px;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    color: rgba(244, 241, 234, 0.45);
+    pointer-events: none;
+    transition: opacity 0.4s ease;
+    opacity: 0;
+  }
+  .viewport:hover .hint-bar {
+    opacity: 1;
+  }
+  @media (max-width: 640px) {
+    .act-badge, .hint-bar { display: none; }
+    .dock { gap: 6px; padding: 8px 10px; }
+    .timecode { min-width: 82px; font-size: 10px; }
+  }
+</style>
+</head>
+<body>
+
+<div class="viewport" id="viewport">
+  <canvas id="stage"></canvas>
+
+  <div class="hint-bar">SPACE PLAY/PAUSE &middot; R REPLAY &middot; M SOUND &middot; F FULLSCREEN</div>
+
+  <button class="sound-pill" id="soundPill" type="button" aria-label="Enable sound">
+    <span class="dot"></span>
+    <span>Click for audio sync</span>
+  </button>
+
+  <div class="dock-wrap" id="dockWrap">
+    <div class="dock" id="dock">
+      <button class="ctrl-btn" id="btnPlay" type="button" title="Play / Pause (Space)" aria-label="Play or pause">
+        <svg id="iconPlay" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>
+        <svg id="iconPause" viewBox="0 0 24 24" fill="currentColor" style="display:none"><path d="M6 5h4v14H6zM14 5h4v14h-4z"/></svg>
+      </button>
+
+      <button class="ctrl-btn" id="btnReplay" type="button" title="Replay (R)" aria-label="Replay">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/>
+        </svg>
+      </button>
+
+      <span class="act-badge" id="actBadge">01 INTRO</span>
+
+      <div class="scrubber-wrap" id="scrubber" role="slider" aria-label="Showreel timeline" aria-valuemin="0" aria-valuemax="15" aria-valuenow="0">
+        <div class="track" id="track">
+          <div class="track-fill" id="trackFill"></div>
+          <div class="track-thumb" id="trackThumb"></div>
+        </div>
+      </div>
+
+      <span class="timecode" id="timecode">00:00.00 <span class="dim">/ 15.00</span></span>
+
+      <button class="ctrl-btn active" id="btnLoop" type="button" title="Loop (L)" aria-label="Toggle loop">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="m17 2 4 4-4 4"/><path d="M3 11v-1a4 4 0 0 1 4-4h14"/>
+          <path d="m7 22-4-4 4-4"/><path d="M21 13v1a4 4 0 0 1-4 4H3"/>
+        </svg>
+      </button>
+
+      <button class="ctrl-btn" id="btnMute" type="button" title="Mute / Unmute (M)" aria-label="Toggle sound">
+        <svg id="iconSoundOn" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/>
+          <path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/>
+        </svg>
+        <svg id="iconSoundOff" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="display:none">
+          <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/>
+          <line x1="23" y1="9" x2="17" y2="15"/><line x1="17" y1="9" x2="23" y2="15"/>
+        </svg>
+      </button>
+
+      <button class="ctrl-btn" id="btnFS" type="button" title="Fullscreen (F)" aria-label="Toggle fullscreen">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M8 3H5a2 2 0 0 0-2 2v3"/><path d="M21 8V5a2 2 0 0 0-2-2h-3"/>
+          <path d="M3 16v3a2 2 0 0 0 2 2h3"/><path d="M16 21h3a2 2 0 0 0 2-2v-3"/>
+        </svg>
+      </button>
+    </div>
+  </div>
+</div>
+
+<script>
+(() => {
+  'use strict';
+
+  // =========================================================================
+  //  CONSTANTS & PALETTE — 128 BPM × 32 BEATS = 15.000s EXACTLY
+  // =========================================================================
+  const W = 1920;
+  const H = 1080;
+  const CX = W * 0.5;
+  const CY = H * 0.5;
+  const DURATION = 15.0;
+  const BPM = 128;
+  const BEAT = 60 / BPM; // 0.46875s exactly (32 * 0.46875 = 15.0)
+  const TAU = Math.PI * 2;
+
+  const C = {
+    void:   '#070709',
+    void2:  '#101116',
+    bone:   '#F4F1EA',
+    bone2:  '#E5E0D5',
+    ink:    '#0B0B0F',
+    red:    '#FF3B1F',
+    redHot: '#FF5E3A',
+    volt:   '#D4FF00',
+    cobalt: '#1A3BFF',
+    sky:    '#5A78FF',
+    slate:  '#8E919A',
+    lineD:  'rgba(244,241,234,0.12)',
+    lineL:  'rgba(11,11,15,0.12)',
+  };
+
+  const FONT_SANS  = '"Helvetica Neue","SF Pro Display",-apple-system,BlinkMacSystemFont,Arial,sans-serif';
+  const FONT_SERIF = '"Didot","Bodoni MT","Georgia","Times New Roman",serif';
+  const FONT_MONO  = '"SF Mono","Menlo","Monaco","Consolas",monospace';
+
+  // 7-Act beat boundaries (exact multiples of BEAT = 0.46875s)
+  const ACTS = [
+    { id: 0, label: '01 INTRO',  start: 0 * BEAT,  end: 4 * BEAT },   // 0.000 – 1.875
+    { id: 1, label: '02 TYPE',   start: 4 * BEAT,  end: 9 * BEAT },   // 1.875 – 4.219
+    { id: 2, label: '03 3D',     start: 9 * BEAT,  end: 14 * BEAT },  // 4.219 – 6.563
+    { id: 3, label: '04 FLUID',  start: 14 * BEAT, end: 19 * BEAT },  // 6.563 – 8.906
+    { id: 4, label: '05 SYSTEM', start: 19 * BEAT, end: 24 * BEAT },  // 8.906 – 11.250
+    { id: 5, label: '06 CLIMAX', start: 24 * BEAT, end: 28 * BEAT },  // 11.250 – 13.125
+    { id: 6, label: '07 REEL',   start: 28 * BEAT, end: 32 * BEAT },  // 13.125 – 15.000
+  ];
+
+  // =========================================================================
+  //  MATH, EASING & DETERMINISTIC RANDOMNESS
+  // =========================================================================
+  const clamp = (x, a = 0, b = 1) => (x < a ? a : x > b ? b : x);
+  const lerp  = (a, b, t) => a + (b - a) * t;
+  const inv   = (a, b, x) => clamp((x - a) / (b - a));
+  const map   = (x, a, b, c, d) => lerp(c, d, inv(a, b, x));
+
+  const easeOutExpo    = x => (x >= 1 ? 1 : 1 - Math.pow(2, -10 * x));
+  const easeInExpo     = x => (x <= 0 ? 0 : Math.pow(2, 10 * x - 10));
+  const easeInOutExpo  = x => x <= 0 ? 0 : x >= 1 ? 1 : x < 0.5 ? Math.pow(2, 20 * x - 10) / 2 : (2 - Math.pow(2, -20 * x + 10)) / 2;
+  const easeOutCubic   = x => 1 - Math.pow(1 - x, 3);
+  const easeInCubic    = x => x * x * x;
+  const easeInOutCubic = x => x < 0.5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2;
+  const easeOutQuart   = x => 1 - Math.pow(1 - x, 4);
+  const easeInOutQuart = x => x < 0.5 ? 8 * x * x * x * x : 1 - Math.pow(-2 * x + 2, 4) / 2;
+  const easeInOutQuint = x => x < 0.5 ? 16 * x * x * x * x * x : 1 - Math.pow(-2 * x + 2, 5) / 2;
+  const easeOutBack    = (x, s = 1.70158) => 1 + (s + 1) * Math.pow(x - 1, 3) + s * Math.pow(x - 1, 2);
+  const easeOutElastic = x => x <= 0 ? 0 : x >= 1 ? 1 : Math.pow(2, -10 * x) * Math.sin((x * 10 - 0.75) * (TAU / 3)) + 1;
+
+  // Deterministic spring settle (0 -> 1 with physical overshoot)
+  function spring(t, freq = 14, damp = 7) {
+    if (t <= 0) return 0;
+    return 1 - Math.exp(-damp * t) * Math.cos(freq * t);
+  }
+
+  // Deterministic hash (0..1)
+  function hash(n) {
+    const s = Math.sin(n * 127.1 + 311.7) * 43758.5453123;
+    return s - Math.floor(s);
+  }
+
+  // Smooth value noise
+  function noise1(x) {
+    const i = Math.floor(x);
+    const f = x - i;
+    const u = f * f * (3 - 2 * f);
+    return lerp(hash(i), hash(i + 1), u);
+  }
+
+  // Beat pulse envelope: sharp 1.0 spike on beat, decaying rapidly
+  function beatPulse(t, decay = 7.5, sub = 1) {
+    const p = ((t * sub) / BEAT) % 1;
+    return Math.exp(-p * decay);
+  }
+
+  // Smoothstepped pulse around specific time
+  function hit(t, t0, decay = 8) {
+    if (t < t0) return 0;
+    return Math.exp(-(t - t0) * decay);
+  }
+
+  // =========================================================================
+  //  CANVAS SETUP & PROCEDURAL FILM GRAIN
+  // =========================================================================
+  const canvas = document.getElementById('stage');
+  const ctx = canvas.getContext('2d', { alpha: false });
+
+  // Offscreen grain tile for organic cinema texture
+  const grainCanvas = document.createElement('canvas');
+  grainCanvas.width = 256;
+  grainCanvas.height = 256;
+  const gctx = grainCanvas.getContext('2d');
+  const gImg = gctx.createImageData(256, 256);
+  for (let i = 0; i < gImg.data.length; i += 4) {
+    const v = (hash(i * 0.13) * 255) | 0;
+    gImg.data[i] = v;
+    gImg.data[i + 1] = v;
+    gImg.data[i + 2] = v;
+    gImg.data[i + 3] = 26;
+  }
+  gctx.putImageData(gImg, 0, 0);
+
+  let scaleX = 1, scaleY = 1;
+  function resizeCanvas() {
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const vw = window.innerWidth;
+    const vh = window.innerHeight;
+    const aspect = W / H;
+    let cw = vw, ch = vw / aspect;
+    if (ch > vh) { ch = vh; cw = vh * aspect; }
+    canvas.style.width = `${Math.round(cw)}px`;
+    canvas.style.height = `${Math.round(ch)}px`;
+    canvas.width = Math.round(cw * dpr);
+    canvas.height = Math.round(ch * dpr);
+    scaleX = canvas.width / W;
+    scaleY = canvas.height / H;
+  }
+  window.addEventListener('resize', resizeCanvas);
+  resizeCanvas();
+
+  // =========================================================================
+  //  PRECOMPUTED GEOMETRY (3D KNOT, PARTICLES, TYPOGRAPHY)
+  // =========================================================================
+  // Precompute 3D torus-knot ribbon points (high density for silky continuous tube shading)
+  const KNOT_SEGS = 220;
+  const knotPts = [];
+  for (let i = 0; i < KNOT_SEGS; i++) {
+    const u = (i / KNOT_SEGS) * TAU;
+    const p = 3, q = 2;
+    const r = Math.cos(q * u) + 2.15;
+    knotPts.push({
+      x: r * Math.cos(p * u),
+      y: r * Math.sin(p * u),
+      z: -Math.sin(q * u) * 1.15,
+      u
+    });
+  }
+
+  // Precompute 3D capsule wave field (polar grid)
+  const WAVE_DOTS = [];
+  const RINGS = 11;
+  for (let ri = 1; ri <= RINGS; ri++) {
+    const count = 8 + ri * 4;
+    const rad = ri * 38;
+    for (let ci = 0; ci < count; ci++) {
+      const ang = (ci / count) * TAU + ri * 0.21;
+      WAVE_DOTS.push({ r: rad, ang, ri, ci });
+    }
+  }
+
+  // Precompute 220 deterministic particles for Climax tunnel & convergence
+  const PARTICLES = [];
+  for (let i = 0; i < 220; i++) {
+    const ang = hash(i * 3.17) * TAU;
+    const rad = 0.22 + Math.pow(hash(i * 5.71), 0.72) * 1.15;
+    const z0 = hash(i * 9.13);
+    const speed = 0.6 + hash(i * 11.41) * 1.4;
+    const size = 1.6 + hash(i * 17.83) * 4.4;
+    const colIdx = hash(i * 23.1);
+    const color = colIdx < 0.42 ? C.bone : colIdx < 0.76 ? C.red : colIdx < 0.91 ? C.volt : C.sky;
+    const shape = colIdx < 0.65 ? 0 : colIdx < 0.85 ? 1 : 2; // dot, dash, diamond
+    PARTICLES.push({ ang, rad, z0, speed, size, color, shape, seed: i });
+  }
+
+  // Precompute ambient dust motes for Finale
+  const DUST = [];
+  for (let i = 0; i < 64; i++) {
+    DUST.push({
+      x: hash(i * 2.1 + 100) * W,
+      y: hash(i * 4.7 + 200) * H,
+      r: 0.9 + hash(i * 6.3 + 300) * 2.2,
+      spd: 12 + hash(i * 8.9 + 400) * 28,
+      phase: hash(i * 13.7 + 500) * TAU,
+      col: i % 9 === 0 ? C.red : C.bone,
+    });
+  }
+
+  // =========================================================================
+  //  DRAWING UTILITIES
+  // =========================================================================
+  function roundRectPath(c, x, y, w, h, r) {
+    const rr = Math.min(r, w * 0.5, h * 0.5);
+    c.beginPath();
+    c.moveTo(x + rr, y);
+    c.arcTo(x + w, y, x + w, y + h, rr);
+    c.arcTo(x + w, y + h, x, y + h, rr);
+    c.arcTo(x, y + h, x, y, rr);
+    c.arcTo(x, y, x + w, y, rr);
+    c.closePath();
+  }
+
+  function drawCross(c, x, y, size, color, lw = 1.5) {
+    c.save();
+    c.strokeStyle = color;
+    c.lineWidth = lw;
+    c.beginPath();
+    c.moveTo(x - size, y);
+    c.lineTo(x + size, y);
+    c.moveTo(x, y - size);
+    c.lineTo(x, y + size);
+    c.stroke();
+    c.restore();
+  }
+
+  // Masked vertical reveal text helper (classic After Effects matte reveal)
+  function drawMaskedText(c, text, x, y, progress, opts = {}) {
+    const {
+      font = `800 180px ${FONT_SANS}`,
+      color = C.bone,
+      align = 'center',
+      baseline = 'alphabetic',
+      direction = 1, // 1 = rises from bottom, -1 = drops from top
+      boxH = 260,
+      padX = 1400,
+      letterSpacing = null,
+      offsetMul = 1.05,
+    } = opts;
+    if (progress <= 0.001) return;
+    const p = clamp(progress);
+    const e = easeOutExpo(p);
+    c.save();
+    c.font = font;
+    c.textAlign = align;
+    c.textBaseline = baseline;
+    if (letterSpacing !== null && 'letterSpacing' in c) c.letterSpacing = letterSpacing;
+
+    const top = baseline === 'middle' ? y - boxH * 0.55 : y - boxH * 0.86;
+    c.beginPath();
+    c.rect(x - padX, top, padX * 2, boxH);
+    c.clip();
+
+    c.fillStyle = color;
+    const dy = (1 - e) * boxH * 0.72 * direction * offsetMul;
+    c.fillText(text, x, y + dy);
+    c.restore();
+  }
+
+  // Draw crisp editorial frame HUD overlay (timecode, registration marks, act counter)
+  function drawCinemaHUD(c, t, darkBg) {
+    const fg = darkBg ? 'rgba(244,241,234,0.62)' : 'rgba(11,11,15,0.60)';
+    const dim = darkBg ? 'rgba(244,241,234,0.25)' : 'rgba(11,11,15,0.22)';
+    const frame = Math.floor(t * 60);
+    const secs = Math.floor(t);
+    const ff = Math.floor((t - secs) * 30);
+    const tc = `00:${String(secs).padStart(2, '0')}:${String(ff).padStart(2, '0')}`;
+    const actIdx = getActIndex(t);
+
+    c.save();
+    // Subtle corner L-brackets
+    const m = 44, bl = 18;
+    c.strokeStyle = dim;
+    c.lineWidth = 1.5;
+    c.beginPath();
+    // TL
+    c.moveTo(m, m + bl); c.lineTo(m, m); c.lineTo(m + bl, m);
+    // TR
+    c.moveTo(W - m - bl, m); c.lineTo(W - m, m); c.lineTo(W - m, m + bl);
+    // BL
+    c.moveTo(m, H - m - bl); c.lineTo(m, H - m); c.lineTo(m + bl, H - m);
+    // BR
+    c.moveTo(W - m - bl, H - m); c.lineTo(W - m, H - m); c.lineTo(W - m, H - m - bl);
+    c.stroke();
+
+    c.font = `600 13px ${FONT_MONO}`;
+    if ('letterSpacing' in c) c.letterSpacing = '2px';
+    c.fillStyle = fg;
+    c.textBaseline = 'middle';
+
+    // Top-left brand
+    c.textAlign = 'left';
+    c.fillStyle = C.red;
+    c.beginPath();
+    c.arc(m + 28, m + 9, 4 + beatPulse(t, 10) * 1.8, 0, TAU);
+    c.fill();
+    c.fillStyle = fg;
+    c.fillText('SHOWREEL // 2026', m + 42, m + 10);
+
+    // Top-right frame & act
+    c.textAlign = 'right';
+    c.fillText(`${ACTS[actIdx].label}   ·   F${String(frame).padStart(3, '0')}`, W - m - 22, m + 10);
+
+    // Bottom-left timecode
+    c.textAlign = 'left';
+    c.fillText(`TC ${tc}   ·   128 BPM`, m + 22, H - m - 10);
+
+    // Bottom-right micro progress bar
+    const bw = 180;
+    const bx = W - m - 22 - bw;
+    const by = H - m - 11;
+    c.fillStyle = dim;
+    c.fillRect(bx, by, bw, 2);
+    c.fillStyle = actIdx === 3 ? C.volt : C.red;
+    c.fillRect(bx, by, bw * (t / DURATION), 2);
+
+    c.restore();
+  }
+
+  // 3D rotation helpers
+  function rot3(p, rx, ry, rz) {
+    let x = p.x, y = p.y, z = p.z;
+    // Rotate X
+    let cy = Math.cos(rx), sy = Math.sin(rx);
+    let y1 = y * cy - z * sy;
+    let z1 = y * sy + z * cy;
+    y = y1; z = z1;
+    // Rotate Y
+    cy = Math.cos(ry); sy = Math.sin(ry);
+    let x1 = x * cy + z * sy;
+    z1 = -x * sy + z * cy;
+    x = x1; z = z1;
+    // Rotate Z
+    cy = Math.cos(rz); sy = Math.sin(rz);
+    x1 = x * cy - y * sy;
+    y1 = x * sy + y * cy;
+    return { x: x1, y: y1, z };
+  }
+
+  function proj3(p, fov = 920, camZ = 560, ox = CX, oy = CY) {
+    const dz = camZ + p.z;
+    const s = fov / Math.max(80, dz);
+    return { x: ox + p.x * s, y: oy + p.y * s, s, z: dz };
+  }
+
+  // =========================================================================
+  //  ACT I — IGNITION & COLD OPEN (0.000s – 1.875s | Beats 0–4)
+  // =========================================================================
+  function renderAct1(c, t) {
+    const u = t / (4 * BEAT); // 0..1
+
+    // Deep obsidian ground with subtle pulsing vignette
+    c.fillStyle = C.void;
+    c.fillRect(0, 0, W, H);
+    const pulse = beatPulse(t, 8);
+    const rg = c.createRadialGradient(CX, CY, 40, CX, CY, 780);
+    rg.addColorStop(0, `rgba(255,59,31,${0.08 + pulse * 0.10})`);
+    rg.addColorStop(1, 'rgba(7,7,9,0)');
+    c.fillStyle = rg;
+    c.fillRect(0, 0, W, H);
+
+    // Architectural calibration grid snapping in
+    const gridA = easeOutExpo(inv(0.0, 0.25, u)) * 0.14;
+    c.save();
+    c.strokeStyle = `rgba(244,241,234,${gridA})`;
+    c.lineWidth = 1;
+    const gStep = 120;
+    const gExpand = lerp(0.55, 1.0, easeOutExpo(inv(0, 0.4, u)));
+    c.translate(CX, CY);
+    c.scale(gExpand, gExpand);
+    for (let x = -960; x <= 960; x += gStep) {
+      c.beginPath(); c.moveTo(x, -540); c.lineTo(x, 540); c.stroke();
+    }
+    for (let y = -540; y <= 540; y += gStep) {
+      c.beginPath(); c.moveTo(-960, y); c.lineTo(960, y); c.stroke();
+    }
+    c.restore();
+
+    // Expanding horizontal razor slit & wave ribbons
+    const slitP = easeOutExpo(inv(0.02, 0.30, u));
+    const ribbonFade = 1 - easeInCubic(inv(0.75, 0.96, u));
+    if (ribbonFade > 0.01) {
+      c.save();
+      c.globalAlpha = ribbonFade;
+      for (let k = -3; k <= 3; k++) {
+        const amp = (14 + Math.abs(k) * 18) * easeOutExpo(inv(0.08, 0.42, u)) * (1 + pulse * 0.45);
+        const yOff = k * lerp(0, 44, easeOutExpo(inv(0.12, 0.48, u)));
+        c.strokeStyle = k === 0 ? C.red : k % 2 === 0 ? 'rgba(244,241,234,0.42)' : 'rgba(255,59,31,0.34)';
+        c.lineWidth = k === 0 ? 4.5 : 1.5;
+        c.beginPath();
+        const halfW = W * 0.5 * slitP;
+        for (let i = 0; i <= 80; i++) {
+          const xn = (i / 80) * 2 - 1;
+          const x = CX + xn * halfW;
+          const env = Math.cos(xn * Math.PI * 0.5);
+          const y = CY + yOff + Math.sin(xn * 6.5 - t * 14 + k * 0.7) * amp * env;
+          if (i === 0) c.moveTo(x, y); else c.lineTo(x, y);
+        }
+        c.stroke();
+      }
+      c.restore();
+    }
+
+    // Center aperture rings + rotating tick dial
+    const ringR = lerp(40, 290, easeOutExpo(inv(0.05, 0.55, u))) + pulse * 14;
+    const implode = easeInExpo(inv(0.84, 1.0, u));
+    const finalR = ringR * (1 - implode * 0.92);
+
+    c.save();
+    c.translate(CX, CY);
+    // Dashed precision compass ring
+    c.save();
+    c.rotate(t * 0.9);
+    c.strokeStyle = 'rgba(244,241,234,0.28)';
+    c.lineWidth = 1.5;
+    c.setLineDash([4, 14]);
+    c.beginPath(); c.arc(0, 0, finalR + 38, 0, TAU); c.stroke();
+    c.restore();
+
+    // Bold vermilion arc segments
+    c.strokeStyle = C.red;
+    c.lineWidth = 5;
+    c.lineCap = 'round';
+    const arcSpan = lerp(0.1, 1.65, easeOutExpo(inv(0.1, 0.5, u)));
+    for (let i = 0; i < 3; i++) {
+      const a0 = i * (TAU / 3) + t * 2.1;
+      c.beginPath();
+      c.arc(0, 0, finalR, a0, a0 + arcSpan);
+      c.stroke();
+    }
+
+    // Center squash-and-stretch ignition dot
+    const dotIn = easeOutElastic(inv(0.0, 0.25, u));
+    const dotY = (1 - easeOutExpo(inv(0.0, 0.14, u))) * -260;
+    const sy = 1 + hit(t, 0.12, 16) * 0.35 - hit(t, 0.18, 12) * 0.25;
+    c.save();
+    c.translate(0, dotY);
+    c.scale((1 / sy) * dotIn, sy * dotIn);
+    c.fillStyle = u > 0.72 ? C.bone : C.red;
+    c.beginPath();
+    c.arc(0, 0, lerp(28, 12, inv(0.25, 0.65, u)) + implode * 42, 0, TAU);
+    c.fill();
+    c.restore();
+
+    // Diagonal crosshair ticks
+    c.strokeStyle = C.volt;
+    c.lineWidth = 2;
+    const tk = lerp(0, 26, easeOutBack(inv(0.18, 0.42, u)));
+    for (let i = 0; i < 4; i++) {
+      const a = i * Math.PI * 0.5 + Math.PI * 0.25;
+      c.beginPath();
+      c.moveTo(Math.cos(a) * (finalR + 62), Math.sin(a) * (finalR + 62));
+      c.lineTo(Math.cos(a) * (finalR + 62 + tk), Math.sin(a) * (finalR + 62 + tk));
+      c.stroke();
+    }
+    c.restore();
+
+    // Beat-synced flash words: FORM (Beat 1) -> RHYTHM (Beat 2) -> MOTION (Beat 3)
+    const words = [
+      { txt: 'FORM',   t0: 0.65 * BEAT, t1: 1.85 * BEAT, sub: '01 / GEOMETRY' },
+      { txt: 'RHYTHM', t0: 1.85 * BEAT, t1: 2.85 * BEAT, sub: '02 / TIMING' },
+      { txt: 'MOTION', t0: 2.85 * BEAT, t1: 3.98 * BEAT, sub: '03 / IMPACT' },
+    ];
+    words.forEach((w, idx) => {
+      if (t >= w.t0 && t < w.t1) {
+        const lt = (t - w.t0) / (w.t1 - w.t0);
+        const pop = easeOutExpo(inv(0, 0.32, lt));
+        const out = easeInCubic(inv(0.76, 1.0, lt));
+        const s = lerp(0.9, 1.0, pop) * lerp(1, 1.18, out);
+        c.save();
+        c.translate(CX, CY);
+        c.scale(s, s);
+        c.globalAlpha = 1 - out;
+
+        // Chromatic echo on entry
+        const split = (1 - easeOutExpo(inv(0, 0.38, lt))) * 18;
+        c.font = `900 ${idx === 2 ? 210 : 178}px ${FONT_SANS}`;
+        c.textAlign = 'center';
+        c.textBaseline = 'middle';
+        if ('letterSpacing' in c) c.letterSpacing = '-6px';
+        if (split > 0.6) {
+          c.fillStyle = 'rgba(255,59,31,0.75)';
+          c.fillText(w.txt, -split, 0);
+          c.fillStyle = 'rgba(26,59,255,0.75)';
+          c.fillText(w.txt, split, 0);
+        }
+        c.fillStyle = idx === 2 ? C.volt : C.bone;
+        c.fillText(w.txt, 0, 0);
+
+        // Micro caption below
+        c.font = `600 18px ${FONT_MONO}`;
+        if ('letterSpacing' in c) c.letterSpacing = '6px';
+        c.fillStyle = idx === 2 ? C.bone : C.red;
+        c.fillText(w.sub, 0, 128);
+        c.restore();
+      }
+    });
+
+    // Anticipation match-cut: bone-colored shutter slice expands vertically to open Act II
+    if (u > 0.87) {
+      const sp = easeInExpo(inv(0.87, 1.0, u));
+      const h = H * sp;
+      c.fillStyle = C.bone;
+      c.fillRect(0, CY - h * 0.5, W, h);
+    }
+  }
+
+  // =========================================================================
+  //  ACT II — KINETIC TYPOGRAPHY DROP ON BONE PAPER (1.875s – 4.219s | B4–9)
+  // =========================================================================
+  function renderAct2(c, t) {
+    const t0 = ACTS[1].start;
+    const lt = t - t0;
+    const dur = ACTS[1].end - t0;
+    const u = lt / dur;
+
+    // Tactile architectural warm bone background
+    c.fillStyle = C.bone;
+    c.fillRect(0, 0, W, H);
+
+    // Impact shake on Beat 4 (DESIGN) & Beat 5 (MOVES.)
+    const s4 = hit(lt, 0.0, 12);
+    const s5 = hit(lt, BEAT, 11);
+    const shakeX = Math.sin(t * 95) * (s4 * 12 + s5 * 18);
+    const shakeY = Math.cos(t * 112) * (s4 * 10 + s5 * 16);
+
+    c.save();
+    c.translate(shakeX, shakeY);
+
+    // Swiss 12-column hairline grid with registration crosses
+    c.strokeStyle = C.lineL;
+    c.lineWidth = 1;
+    const colW = W / 12;
+    for (let i = 1; i < 12; i++) {
+      const flex = Math.sin((i / 12) * Math.PI) * s5 * 14 * (i < 6 ? -1 : 1);
+      c.beginPath(); c.moveTo(i * colW + flex, 0); c.lineTo(i * colW + flex, H); c.stroke();
+    }
+    for (let r = 1; r < 6; r++) {
+      c.beginPath(); c.moveTo(0, r * (H / 6)); c.lineTo(W, r * (H / 6)); c.stroke();
+    }
+    for (let i = 2; i <= 10; i += 4) {
+      drawCross(c, i * colW, H / 6, 8, 'rgba(11,11,15,0.35)', 1.5);
+      drawCross(c, i * colW, H * 5 / 6, 8, 'rgba(11,11,15,0.35)', 1.5);
+    }
+
+    // Sub-phase A: Beats 4..6.5 -> "DESIGN that / MOVES."
+    if (lt < 2.65 * BEAT) {
+      const p1 = easeOutExpo(inv(0.0, 0.34, lt));
+      const pThat = easeOutBack(inv(0.28, 0.65, lt), 2.1);
+      const p2 = spring(lt - 0.92 * BEAT, 15, 7.5);
+      const pOut = easeInExpo(inv(2.15 * BEAT, 2.65 * BEAT, lt));
+
+      c.save();
+      c.translate(0, -pOut * 95);
+      c.globalAlpha = 1 - pOut * 0.85;
+
+      // Top metadata eyebrow
+      c.font = `700 18px ${FONT_MONO}`;
+      if ('letterSpacing' in c) c.letterSpacing = '4px';
+      c.fillStyle = C.red;
+      c.textAlign = 'left';
+      c.fillText('01 — KINETIC TYPOGRAPHY', 160, 210);
+      c.fillStyle = C.ink;
+      c.fillRect(160, 228, lerp(0, 320, easeOutExpo(inv(0.0, 0.4, lt))), 3);
+
+      // Massive "DESIGN"
+      drawMaskedText(c, 'DESIGN', 160, 444, p1, {
+        font: `900 264px ${FONT_SANS}`,
+        color: C.ink,
+        align: 'left',
+        boxH: 290,
+        padX: 1600,
+        letterSpacing: '-9px',
+      });
+
+      // Editorial contrast serif italic "that"
+      if (lt > 0.25) {
+        c.save();
+        c.translate(1228, 412);
+        c.scale(pThat, pThat);
+        c.rotate(lerp(-0.14, -0.04, easeOutExpo(inv(0.25, 0.7, lt))));
+        c.font = `italic 500 196px ${FONT_SERIF}`;
+        c.fillStyle = C.red;
+        c.textAlign = 'left';
+        c.textBaseline = 'alphabetic';
+        c.fillText('that', 0, 0);
+        c.restore();
+      }
+
+      // Monumental "MOVES" sliding in from bottom with vermilion ink echo
+      if (lt > 0.88 * BEAT) {
+        const yMoves = 748 + (1 - p2) * 280;
+        const squish = clamp(1 - Math.abs(1 - p2) * 0.22, 0.75, 1.15);
+        c.save();
+        c.translate(160, yMoves);
+        c.scale(1 / squish, squish);
+        c.font = `900 296px ${FONT_SANS}`;
+        c.textAlign = 'left';
+        c.textBaseline = 'alphabetic';
+        if ('letterSpacing' in c) c.letterSpacing = '-11px';
+
+        // Ghost trail echo
+        if (Math.abs(1 - p2) > 0.02) {
+          c.fillStyle = 'rgba(255,59,31,0.34)';
+          c.fillText('MOVES', 14, 18 * (1 - p2));
+        }
+        c.fillStyle = C.ink;
+        c.fillText('MOVES', 0, 0);
+
+        // Hero vermilion period dot (aligned right next to MOVES baseline!)
+        const movesW = c.measureText('MOVES').width;
+        const dotDrop = spring(lt - 1.12 * BEAT, 16, 6.2);
+        const dotX = movesW + 64;
+        const dotY = -42 - (1 - dotDrop) * 320;
+        c.fillStyle = C.red;
+        c.beginPath();
+        c.arc(dotX, dotY, 44, 0, TAU);
+        c.fill();
+        c.restore();
+      }
+
+      // Bottom rule ticker strip (measured dynamically so zero text overlap!)
+      c.save();
+      c.fillStyle = C.ink;
+      c.fillRect(0, 825, W, 62);
+      c.beginPath(); c.rect(0, 825, W, 62); c.clip();
+      c.font = `700 22px ${FONT_MONO}`;
+      if ('letterSpacing' in c) c.letterSpacing = '6px';
+      const ticker = 'TYPE  ✦  TIMING  ✦  TENSION  ✦  TASTE  ✦  CRAFT  ✦  ';
+      const tw = c.measureText(ticker).width;
+      const tickX = -((lt * 340) % tw);
+      c.fillStyle = C.bone;
+      c.textBaseline = 'middle';
+      c.textAlign = 'left';
+      for (let i = 0; i < Math.ceil(W / tw) + 2; i++) c.fillText(ticker, tickX + i * tw, 857);
+      c.restore();
+
+      c.restore();
+    }
+
+    // Sub-phase B: Beats 2.4..5 -> Split-Flap Stack + Rolling Red Ball pushing letters!
+    if (lt >= 2.42 * BEAT) {
+      const bt = lt - 2.42 * BEAT;
+      const bDur = dur - 2.42 * BEAT;
+      const bu = clamp(bt / bDur);
+
+      const rows = [
+        { word: 'TIMING',  col: C.ink,  bg: C.bone,  align: 'left' },
+        { word: 'TENSION', col: C.bone, bg: C.red,   align: 'right' },
+        { word: 'TASTE.',  col: C.ink,  bg: C.volt,  align: 'left' },
+      ];
+      const rowH = 260;
+      const startY = (H - rowH * 3) * 0.5;
+
+      // Rolling sphere physics driving horizontal displacement
+      const ballX = lerp(-120, W * 0.54, easeInOutQuart(inv(0.05, 0.72, bu)));
+      const ballY = startY + rowH * 1.5;
+
+      rows.forEach((row, i) => {
+        const delay = i * 0.14 * BEAT;
+        const rp = easeOutExpo(inv(delay, delay + 0.36 * BEAT, bt));
+        const ry = startY + i * rowH;
+
+        c.save();
+        // Horizontal band wipe
+        const bw = W * rp;
+        const bx = i % 2 === 0 ? 0 : W - bw;
+        c.fillStyle = row.bg;
+        c.fillRect(bx, ry, bw, rowH);
+
+        // Clip word inside band
+        c.beginPath(); c.rect(bx, ry, bw, rowH); c.clip();
+        c.font = `900 226px ${FONT_SANS}`;
+        c.textBaseline = 'middle';
+        if ('letterSpacing' in c) c.letterSpacing = '-8px';
+
+        // Per-character wave & push from the rolling vermilion mass
+        const txt = row.word;
+        const chars = txt.split('');
+        const baseW = c.measureText(txt).width;
+        let cx = row.align === 'left' ? 120 : W - 120 - baseW;
+        const baseY = ry + rowH * 0.54;
+
+        c.textAlign = 'left';
+        c.fillStyle = row.col;
+        chars.forEach((ch, ci) => {
+          const cw = c.measureText(ch).width;
+          const charCenter = cx + cw * 0.5;
+          const dist = Math.abs(charCenter - ballX);
+          const repulse = i === 1 ? Math.max(0, 1 - dist / 240) : 0;
+          const dy = Math.sin(bu * 10 + ci * 0.5 + i) * 6 * (1 - bu) - repulse * 52;
+          const drop = (1 - easeOutExpo(inv(delay + ci * 0.025, delay + 0.35 + ci * 0.025, bt))) * 150;
+          c.fillText(ch, cx, baseY + dy + drop);
+          cx += cw;
+        });
+        c.restore();
+      });
+
+      // Rolling obsidian/ink disc iris that swells to swallow screen into Act III
+      const irisStart = 0.66;
+      const irisP = easeInExpo(inv(irisStart, 1.0, bu));
+      const baseR = lerp(52, 62, easeOutBack(inv(0.0, 0.25, bu)));
+      const rad = lerp(baseR, 1450, irisP);
+
+      c.save();
+      c.translate(ballX, ballY);
+      if (irisP < 0.05) {
+        c.rotate(bu * 14);
+      }
+      c.fillStyle = C.void;
+      c.beginPath();
+      c.arc(0, 0, rad, 0, TAU);
+      c.fill();
+
+      // Inner vermilion target ring before full iris swallow
+      if (irisP < 0.72) {
+        c.strokeStyle = C.volt;
+        c.lineWidth = 4;
+        c.beginPath();
+        c.arc(0, 0, rad * 0.55, 0, TAU);
+        c.stroke();
+      }
+      c.restore();
+    }
+
+    c.restore();
+  }
+
+  // =========================================================================
+  //  ACT III — 3D KINETIC SCULPTURE & SPATIAL DEPTH (4.219s – 6.563s | B9–14)
+  // =========================================================================
+  function renderAct3(c, t) {
+    const t0 = ACTS[2].start;
+    const lt = t - t0;
+    const dur = ACTS[2].end - t0;
+    const u = lt / dur;
+    const pulse = beatPulse(t, 7.5);
+
+    // Rich deep obsidian + cobalt atmospheric glow
+    c.fillStyle = C.void;
+    c.fillRect(0, 0, W, H);
+
+    const g1 = c.createRadialGradient(CX - 260, CY - 140, 20, CX - 260, CY - 140, 820);
+    g1.addColorStop(0, `rgba(26,59,255,${0.26 + pulse * 0.12})`);
+    g1.addColorStop(1, 'rgba(7,7,9,0)');
+    c.fillStyle = g1;
+    c.fillRect(0, 0, W, H);
+
+    const g2 = c.createRadialGradient(CX + 280, CY + 160, 20, CX + 280, CY + 160, 720);
+    g2.addColorStop(0, `rgba(255,59,31,${0.20 + pulse * 0.12})`);
+    g2.addColorStop(1, 'rgba(7,7,9,0)');
+    c.fillStyle = g2;
+    c.fillRect(0, 0, W, H);
+
+    // Subtle 3D floor perspective grid
+    c.save();
+    c.strokeStyle = 'rgba(244,241,234,0.08)';
+    c.lineWidth = 1;
+    const horizon = CY + 160;
+    for (let i = -8; i <= 8; i++) {
+      c.beginPath();
+      c.moveTo(CX + i * 70, horizon);
+      c.lineTo(CX + i * 320, H + 40);
+      c.stroke();
+    }
+    for (let j = 0; j < 7; j++) {
+      const f = ((j / 7) + (lt * 0.45) % (1 / 7));
+      const y = horizon + Math.pow(f, 2.2) * (H - horizon + 40);
+      c.beginPath(); c.moveTo(0, y); c.lineTo(W, y); c.stroke();
+    }
+    c.restore();
+
+    // Scene 3A (0..0.56): Sculpted 3D Torus-Knot Tube with silky continuous sphere-marching shading
+    const knotVis = 1 - easeInOutCubic(inv(0.46, 0.62, u));
+    if (knotVis > 0.01) {
+      const scaleK = lerp(70, 96, easeOutExpo(inv(0, 0.35, u))) * (1 + pulse * 0.06) * lerp(1, 2.3, easeInCubic(inv(0.46, 0.62, u)));
+      const rx = 0.55 + lt * 0.85;
+      const ry = lt * 1.45;
+      const rz = lt * 0.35;
+
+      c.save();
+      c.globalAlpha = knotVis;
+
+      // Outer 3D Gimbal Gyroscope Rings
+      for (let g = 0; g < 3; g++) {
+        c.beginPath();
+        const r = 320 + g * 50 + pulse * 10;
+        const grx = rx * (g === 0 ? 1 : 0.4) + g * 1.1;
+        const gry = ry * (g === 1 ? -1.1 : 0.7) + g * 0.8;
+        const grz = g * 0.5 + lt * (g % 2 === 0 ? 0.6 : -0.8);
+        for (let i = 0; i <= 72; i++) {
+          const a = (i / 72) * TAU;
+          const pt = rot3({ x: Math.cos(a) * r, y: Math.sin(a) * r, z: 0 }, grx, gry, grz);
+          const pr = proj3(pt, 980, 960);
+          if (i === 0) c.moveTo(pr.x, pr.y); else c.lineTo(pr.x, pr.y);
+        }
+        c.strokeStyle = g === 0 ? 'rgba(212,255,0,0.45)' : g === 1 ? 'rgba(255,59,31,0.42)' : 'rgba(244,241,234,0.22)';
+        c.lineWidth = g === 0 ? 2.5 : 1.5;
+        c.stroke();
+      }
+
+      // Compute transformed & depth-sorted torus-knot beads (continuous glossy enamel tube)
+      const beads = [];
+      for (let i = 0; i < KNOT_SEGS; i++) {
+        const p0 = knotPts[i];
+        const r0 = rot3({ x: p0.x * scaleK, y: p0.y * scaleK, z: p0.z * scaleK }, rx, ry, rz);
+        const pr0 = proj3(r0, 950, 860);
+        beads.push({ pr: pr0, i });
+      }
+      beads.sort((a, b) => b.pr.z - a.pr.z);
+
+      for (let k = 0; k < beads.length; k++) {
+        const bItem = beads[k];
+        const depth = clamp(map(bItem.pr.z, 420, 1280, 1, 0.08));
+        const hueMix = Math.sin((bItem.i / KNOT_SEGS) * TAU * 2 + lt * 2.5) * 0.5 + 0.5;
+        const r = Math.round(lerp(26, 255, hueMix));
+        const g = Math.round(lerp(59, 62, hueMix));
+        const b = Math.round(lerp(255, 31, hueMix));
+        const rad = lerp(11, 30, depth) * bItem.pr.s;
+
+        // Ambient body sphere
+        c.fillStyle = `rgb(${Math.round(r * (0.28 + depth * 0.72))},${Math.round(g * (0.28 + depth * 0.72))},${Math.round(b * (0.28 + depth * 0.72))})`;
+        c.beginPath();
+        c.arc(bItem.pr.x, bItem.pr.y, rad, 0, TAU);
+        c.fill();
+
+        // Subtle rim + smooth specular glint dot (upper-left studio key light)
+        c.fillStyle = `rgba(255,250,244,${0.18 + depth * 0.42})`;
+        c.beginPath();
+        c.arc(bItem.pr.x - rad * 0.30, bItem.pr.y - rad * 0.32, rad * 0.30, 0, TAU);
+        c.fill();
+      }
+
+      c.restore();
+    }
+
+    // Scene 3B (0.44..1.0): 3D Kinetic Wave Field (360+ sorted shaded spheres rippling to the beat)
+    const waveVis = easeOutExpo(inv(0.42, 0.58, u));
+    if (waveVis > 0.01) {
+      const impl = easeInExpo(inv(0.84, 1.0, u));
+      const tiltX = 0.78 + Math.sin(lt * 1.4) * 0.12;
+      const spinY = lt * 0.65 + impl * 3.8;
+      const projList = [];
+
+      for (let i = 0; i < WAVE_DOTS.length; i++) {
+        const d = WAVE_DOTS[i];
+        const rad = d.r * (1 - impl * 0.94);
+        const ripple = Math.sin(d.ri * 0.82 - lt * 8.5) * 76 * (1 + pulse * 0.32);
+        const raw = {
+          x: Math.cos(d.ang) * rad,
+          y: ripple,
+          z: Math.sin(d.ang) * rad,
+        };
+        const rt = rot3(raw, tiltX, spinY, 0);
+        const pr = proj3(rt, 940, 1080, CX + 40, CY + 25);
+        projList.push({ pr, h: ripple, ri: d.ri });
+      }
+      projList.sort((a, b) => b.pr.z - a.pr.z);
+
+      c.save();
+      c.globalAlpha = waveVis;
+      for (let i = 0; i < projList.length; i++) {
+        const p = projList[i];
+        const depth = clamp(map(p.pr.z, 520, 1680, 1, 0.14));
+        const rad = Math.max(2, (5 + p.ri * 0.95) * p.pr.s * (0.85 + pulse * 0.16));
+        const high = clamp(map(p.h, -90, 90, 0, 1));
+        c.fillStyle = high > 0.76 ? C.volt : high > 0.44 ? C.red : `rgba(90,120,255,${0.4 + depth * 0.6})`;
+        c.beginPath();
+        c.arc(p.pr.x, p.pr.y, rad, 0, TAU);
+        c.fill();
+
+        if (rad > 5.5) {
+          c.fillStyle = 'rgba(255,255,255,0.62)';
+          c.beginPath();
+          c.arc(p.pr.x - rad * 0.28, p.pr.y - rad * 0.28, rad * 0.28, 0, TAU);
+          c.fill();
+        }
+      }
+      c.restore();
+    }
+
+    // Editorial 3D Typography Badge Overlay (clean floating glass-style caption)
+    const labelIn = easeOutExpo(inv(0.08, 0.3, u));
+    c.save();
+    c.translate(120, 165);
+    c.globalAlpha = labelIn;
+    c.font = `700 18px ${FONT_MONO}`;
+    if ('letterSpacing' in c) c.letterSpacing = '4px';
+    c.fillStyle = C.volt;
+    c.fillText('02 — SPATIAL 3D', 0, 0);
+    c.font = `800 58px ${FONT_SANS}`;
+    if ('letterSpacing' in c) c.letterSpacing = '-2px';
+    c.fillStyle = C.bone;
+    c.fillText('Depth & Light.', 0, 62);
+    c.restore();
+
+    // Right side live rotation readout
+    c.save();
+    c.globalAlpha = labelIn * 0.7;
+    c.font = `500 14px ${FONT_MONO}`;
+    c.fillStyle = C.bone;
+    c.textAlign = 'right';
+    c.fillText(`RX ${(lt * 48 % 360).toFixed(1)}°   RY ${(lt * 83 % 360).toFixed(1)}°`, W - 120, H - 140);
+    c.fillStyle = C.red;
+    c.fillText(`FOV 950MM · KNOT/WAVE`, W - 120, H - 116);
+    c.restore();
+
+    // Vertical laser slice transition into Act IV
+    if (u > 0.88) {
+      const sp = easeInExpo(inv(0.88, 1.0, u));
+      c.fillStyle = C.volt;
+      c.fillRect(CX - 3 - sp * W * 0.5, 0, 6 + sp * W, H);
+      if (sp > 0.3) {
+        c.fillStyle = '#0D1336';
+        const iw = (sp - 0.3) / 0.7 * W;
+        c.fillRect(CX - iw * 0.5, 0, iw, H);
+      }
+    }
+  }
+
+  // =========================================================================
+  //  ACT IV — FLUID ORGANIC MORPH & BEZIER CRAFT (6.563s – 8.906s | B14–19)
+  // =========================================================================
+  function renderFluidBlob(c, cx, cy, baseR, t, morphStage, color, alpha = 1) {
+    const pts = 96;
+    c.save();
+    c.globalAlpha = alpha;
+    c.translate(cx, cy);
+    c.beginPath();
+    for (let i = 0; i <= pts; i++) {
+      const a = (i / pts) * TAU;
+      // Smooth blend between Circle -> Squircle -> 6-Point Star -> Organic Wave
+      const fCircle = 1;
+      const fSquare = 1 + 0.16 * Math.cos(4 * a);
+      const fStar   = 1 + 0.30 * Math.cos(6 * a + t * 1.6);
+      const fTri    = 1 + 0.24 * Math.cos(3 * a - t * 1.4);
+
+      const w1 = clamp(1 - Math.abs(morphStage - 0));
+      const w2 = clamp(1 - Math.abs(morphStage - 1));
+      const w3 = clamp(1 - Math.abs(morphStage - 2));
+      const w4 = clamp(1 - Math.abs(morphStage - 3));
+      const wSum = Math.max(0.0001, w1 + w2 + w3 + w4);
+
+      let rad = baseR * ((fCircle * w1 + fSquare * w2 + fStar * w3 + fTri * w4) / wSum);
+      // Organic harmonic breathing
+      rad += Math.sin(3 * a + t * 4.2) * 14 + Math.cos(5 * a - t * 3.1) * 9;
+      const x = Math.cos(a) * rad;
+      const y = Math.sin(a) * rad;
+      if (i === 0) c.moveTo(x, y); else c.lineTo(x, y);
+    }
+    c.closePath();
+    c.fillStyle = color;
+    c.fill();
+    c.restore();
+  }
+
+  function renderAct4(c, t) {
+    const t0 = ACTS[3].start;
+    const lt = t - t0;
+    const dur = ACTS[3].end - t0;
+    const u = lt / dur;
+    const pulse = beatPulse(t, 8);
+
+    // Rich deep ultramarine studio canvas
+    const bgGrad = c.createLinearGradient(0, 0, W, H);
+    bgGrad.addColorStop(0, '#0C1233');
+    bgGrad.addColorStop(0.55, '#121B4D');
+    bgGrad.addColorStop(1, '#080B1F');
+    c.fillStyle = bgGrad;
+    c.fillRect(0, 0, W, H);
+
+    // Subtle dot matrix backdrop
+    c.fillStyle = 'rgba(244,241,234,0.11)';
+    for (let x = 90; x < W; x += 90) {
+      for (let y = 90; y < H; y += 90) {
+        c.beginPath(); c.arc(x, y, 1.5, 0, TAU); c.fill();
+      }
+    }
+
+    // Left hero: Liquid morphing mass with ONION-SKINNING ghost frames!
+    const morphCX = 660, morphCY = CY + 10;
+    const morphStage = u * 3.3;
+    const baseR = lerp(190, 238, easeOutElastic(inv(0, 0.25, u))) + pulse * 14;
+
+    // 4 onion-skin echo trails (signature motion-designer nod!)
+    for (let k = 4; k >= 1; k--) {
+      const tk = t - k * 0.048;
+      const sk = Math.max(0, morphStage - k * 0.09);
+      const col = k % 2 === 0 ? C.red : C.cobalt;
+      renderFluidBlob(c, morphCX, morphCY, baseR * (1 + k * 0.03), tk, sk, col, 0.16 * (5 - k) / 4);
+    }
+
+    // Main glossy acid-volt liquid blob
+    renderFluidBlob(c, morphCX, morphCY, baseR, t, morphStage, C.volt, 1);
+
+    // Cel-shaded inner crescent shadow & glossy liquid specular arc
+    c.save();
+    c.translate(morphCX, morphCY);
+    c.rotate(lt * 0.7);
+    c.strokeStyle = 'rgba(12,18,51,0.18)';
+    c.lineWidth = 14;
+    c.beginPath(); c.arc(0, 0, 142, 0.25, 1.35); c.stroke();
+    c.strokeStyle = 'rgba(255,255,255,0.88)';
+    c.lineWidth = 10;
+    c.lineCap = 'round';
+    c.beginPath(); c.arc(0, 0, 134, Math.PI * 1.12, Math.PI * 1.46); c.stroke();
+    c.fillStyle = '#0C1233';
+    c.beginPath(); c.arc(0, 0, 56 + pulse * 10, 0, TAU); c.fill();
+    c.fillStyle = C.red;
+    c.beginPath(); c.arc(16, -12, 22, 0, TAU); c.fill();
+    c.fillStyle = '#FFFFFF';
+    c.beginPath(); c.arc(24, -18, 6, 0, TAU); c.fill();
+    c.restore();
+
+    // 5 viscous orbiting satellite droplets
+    for (let i = 0; i < 5; i++) {
+      const ang = i * (TAU / 5) + lt * 1.65;
+      const dist = 290 + Math.sin(lt * 3.4 + i * 1.7) * 58;
+      const dx = morphCX + Math.cos(ang) * dist;
+      const dy = morphCY + Math.sin(ang) * dist;
+      const dr = 14 + (i % 3) * 9 + pulse * 4;
+      c.fillStyle = i % 2 === 0 ? C.bone : C.red;
+      c.beginPath(); c.arc(dx, dy, dr, 0, TAU); c.fill();
+
+      // Thin orbital tether
+      c.strokeStyle = 'rgba(212,255,0,0.3)';
+      c.lineWidth = 2;
+      c.beginPath();
+      c.moveTo(morphCX + Math.cos(ang) * (baseR * 0.9), morphCY + Math.sin(ang) * (baseR * 0.9));
+      c.lineTo(dx, dy);
+      c.stroke();
+    }
+
+    // Right side: Live Animated BEZIER GRAPH EDITOR + Bouncing Sphere!
+    const px = 1140, py = 230, pw = 620, ph = 620;
+    const cardIn = easeOutExpo(inv(0.06, 0.35, u));
+    c.save();
+    c.translate(px + (1 - cardIn) * 80, py);
+    c.globalAlpha = cardIn;
+
+    // Editor glass card
+    roundRectPath(c, 0, 0, pw, ph, 26);
+    c.fillStyle = 'rgba(7,10,28,0.78)';
+    c.fill();
+    c.strokeStyle = 'rgba(244,241,234,0.20)';
+    c.lineWidth = 1.5;
+    c.stroke();
+
+    // Header bar
+    c.font = `700 15px ${FONT_MONO}`;
+    if ('letterSpacing' in c) c.letterSpacing = '3px';
+    c.fillStyle = C.volt;
+    c.fillText('03 — PHYSICS & EASE', 38, 48);
+    c.fillStyle = 'rgba(244,241,234,0.5)';
+    c.textAlign = 'right';
+    c.fillText('60 FPS CURVE', pw - 38, 48);
+    c.textAlign = 'left';
+
+    // Graph area
+    const gx = 56, gy = 104, gw = 380, gh = 340;
+    c.strokeStyle = 'rgba(244,241,234,0.12)';
+    c.lineWidth = 1;
+    for (let i = 0; i <= 4; i++) {
+      const yy = gy + (gh / 4) * i;
+      const xx = gx + (gw / 4) * i;
+      c.beginPath(); c.moveTo(gx, yy); c.lineTo(gx + gw, yy); c.stroke();
+      c.beginPath(); c.moveTo(xx, gy); c.lineTo(xx, gy + gh); c.stroke();
+    }
+
+    // Animated Bézier control handles cycling through motion curves
+    const h1x = 0.14 + Math.sin(lt * 2.1) * 0.08;
+    const h1y = 1.05 + Math.cos(lt * 1.9) * 0.14;
+    const h2x = 0.28 + Math.cos(lt * 1.7) * 0.10;
+    const h2y = 1.0;
+
+    const p0x = gx, p0y = gy + gh;
+    const p3x = gx + gw, p3y = gy;
+    const c1x = gx + gw * h1x, c1y = gy + gh - gh * h1y;
+    const c2x = gx + gw * h2x, c2y = gy + gh - gh * h2y;
+
+    // Tangent lines
+    c.strokeStyle = 'rgba(255,59,31,0.75)';
+    c.lineWidth = 2;
+    c.beginPath(); c.moveTo(p0x, p0y); c.lineTo(c1x, c1y); c.stroke();
+    c.beginPath(); c.moveTo(p3x, p3y); c.lineTo(c2x, c2y); c.stroke();
+
+    // Main curve stroke
+    c.strokeStyle = C.volt;
+    c.lineWidth = 5;
+    c.lineCap = 'round';
+    c.beginPath();
+    c.moveTo(p0x, p0y);
+    c.bezierCurveTo(c1x, c1y, c2x, c2y, p3x, p3y);
+    c.stroke();
+
+    // Sample point moving along curve synced to beat!
+    const bt = (lt / (BEAT * 2)) % 1;
+    const invT = 1 - bt;
+    const sx = invT*invT*invT*p0x + 3*invT*invT*bt*c1x + 3*invT*bt*bt*c2x + bt*bt*bt*p3x;
+    const sy = invT*invT*invT*p0y + 3*invT*invT*bt*c1y + 3*invT*bt*bt*c2y + bt*bt*bt*p3y;
+
+    // Vertical guide & live sample dot
+    c.strokeStyle = 'rgba(244,241,234,0.28)';
+    c.setLineDash([4, 6]);
+    c.beginPath(); c.moveTo(sx, gy); c.lineTo(sx, gy + gh); c.stroke();
+    c.setLineDash([]);
+    c.fillStyle = C.bone;
+    c.beginPath(); c.arc(sx, sy, 9, 0, TAU); c.fill();
+
+    // Control handle knobs
+    c.fillStyle = C.red;
+    c.beginPath(); c.arc(c1x, c1y, 7, 0, TAU); c.fill();
+    c.beginPath(); c.arc(c2x, c2y, 7, 0, TAU); c.fill();
+
+    // Driven squash-and-stretch preview sphere beside curve
+    const railX = 515;
+    c.strokeStyle = 'rgba(244,241,234,0.18)';
+    c.lineWidth = 2;
+    c.beginPath(); c.moveTo(railX, gy); c.lineTo(railX, gy + gh); c.stroke();
+
+    const normY = (gy + gh - sy) / gh;
+    const ballSpeed = Math.abs(Math.sin(bt * Math.PI));
+    const stretch = 1 + ballSpeed * 0.28;
+    c.save();
+    c.translate(railX, sy);
+    c.scale(1 / stretch, stretch);
+    c.fillStyle = normY > 0.72 ? C.volt : C.red;
+    c.beginPath(); c.arc(0, 0, 28, 0, TAU); c.fill();
+    c.restore();
+
+    // Footer cubic-bezier readout
+    if ('letterSpacing' in c) c.letterSpacing = '0px';
+    c.font = `600 17px ${FONT_MONO}`;
+    c.fillStyle = C.bone;
+    c.fillText(`cubic-bezier(${h1x.toFixed(2)}, ${h1y.toFixed(2)}, ${h2x.toFixed(2)}, ${h2y.toFixed(2)})`, 56, 514);
+    if ('letterSpacing' in c) c.letterSpacing = '1.2px';
+    c.font = `500 12.5px ${FONT_MONO}`;
+    c.fillStyle = 'rgba(244,241,234,0.52)';
+    c.fillText('ANTICIPATION  ·  SQUASH & STRETCH  ·  FOLLOW-THROUGH', 56, 558);
+
+    c.restore();
+
+    // Diagonal shutter cut into Act V (Bone Paper)
+    if (u > 0.87) {
+      const sp = easeInExpo(inv(0.87, 1.0, u));
+      c.save();
+      c.fillStyle = C.bone;
+      c.beginPath();
+      const xEdge = lerp(-400, W + 400, sp);
+      c.moveTo(-400, 0);
+      c.lineTo(xEdge, 0);
+      c.lineTo(xEdge - 360, H);
+      c.lineTo(-400, H);
+      c.closePath();
+      c.fill();
+      c.restore();
+    }
+  }
+
+  // =========================================================================
+  //  ACT V — EDITORIAL UI / BRAND SYSTEM BENTO (8.906s – 11.250s | B19–24)
+  // =========================================================================
+  function renderAct5(c, t) {
+    const t0 = ACTS[4].start;
+    const lt = t - t0;
+    const dur = ACTS[4].end - t0;
+    const u = lt / dur;
+    const pulse = beatPulse(t, 8);
+
+    // Warm editorial paper backdrop
+    c.fillStyle = C.bone;
+    c.fillRect(0, 0, W, H);
+
+    // Subtle header strip
+    c.save();
+    c.font = `700 18px ${FONT_MONO}`;
+    if ('letterSpacing' in c) c.letterSpacing = '4px';
+    c.fillStyle = C.red;
+    c.fillText('04 — UI & BRAND SYSTEMS', 110, 128);
+    c.font = `900 54px ${FONT_SANS}`;
+    if ('letterSpacing' in c) c.letterSpacing = '-2px';
+    c.fillStyle = C.ink;
+    c.fillText('Built to feel alive.', 110, 186);
+    c.restore();
+
+    // Dynamic 4-card Bento grid with staggered spring entrances
+    const cards = [
+      { x: 110,  y: 238, w: 610, h: 350, bg: C.ink,    type: 'wave' },
+      { x: 754,  y: 238, w: 500, h: 350, bg: C.red,    type: 'gauge' },
+      { x: 1288, y: 238, w: 522, h: 350, bg: '#FFFFFF',type: 'toggle' },
+      { x: 110,  y: 622, w: 920, h: 330, bg: C.volt,   type: 'chart' },
+      { x: 1064, y: 622, w: 746, h: 330, bg: C.cobalt, type: 'glyph' },
+    ];
+
+    cards.forEach((cd, i) => {
+      const delay = i * 0.08 * BEAT;
+      const enter = spring((lt - delay), 14, 7.2);
+      if (enter <= 0.001) return;
+
+      c.save();
+      c.translate(cd.x + cd.w * 0.5, cd.y + cd.h * 0.5 + (1 - enter) * 85);
+      const sc = lerp(0.86, 1.0, enter);
+      c.scale(sc, sc);
+      c.translate(-cd.w * 0.5, -cd.h * 0.5);
+
+      roundRectPath(c, 0, 0, cd.w, cd.h, 24);
+      c.fillStyle = cd.bg;
+      c.fill();
+      if (cd.bg === '#FFFFFF') {
+        c.strokeStyle = 'rgba(11,11,15,0.12)';
+        c.lineWidth = 2;
+        c.stroke();
+      }
+      c.clip();
+
+      if (cd.type === 'wave') {
+        // Live audio-reactive equalizer spectrum
+        c.font = `600 14px ${FONT_MONO}`;
+        c.fillStyle = 'rgba(244,241,234,0.55)';
+        c.fillText('AUDIO SYNC · 128 BPM', 36, 44);
+        const bars = 26;
+        const bw = (cd.w - 72) / bars;
+        for (let b = 0; b < bars; b++) {
+          const hNorm = 0.2 + 0.72 * Math.abs(Math.sin(t * 7.5 + b * 0.52)) * (0.65 + pulse * 0.55);
+          const bh = 210 * hNorm;
+          c.fillStyle = b % 5 === 0 ? C.volt : b > 17 ? C.red : C.bone;
+          roundRectPath(c, 36 + b * bw + 3, cd.h - 42 - bh, bw - 8, bh, 5);
+          c.fill();
+        }
+      } else if (cd.type === 'gauge') {
+        // Sweeping radial 60 FPS speedometer gauge
+        const gx = cd.w * 0.5, gy = cd.h * 0.58, gr = 114;
+        const sweep = easeOutExpo(inv(0.05, 0.55, u));
+        c.strokeStyle = 'rgba(255,255,255,0.28)';
+        c.lineWidth = 18;
+        c.lineCap = 'round';
+        c.beginPath(); c.arc(gx, gy, gr, Math.PI * 0.8, Math.PI * 2.2); c.stroke();
+
+        c.strokeStyle = C.bone;
+        c.beginPath(); c.arc(gx, gy, gr, Math.PI * 0.8, Math.PI * 0.8 + Math.PI * 1.4 * sweep); c.stroke();
+
+        c.fillStyle = C.bone;
+        c.textAlign = 'center';
+        c.font = `900 92px ${FONT_SANS}`;
+        c.fillText(`${Math.round(60 * sweep)}`, gx, gy + 16);
+        c.font = `700 16px ${FONT_MONO}`;
+        if ('letterSpacing' in c) c.letterSpacing = '4px';
+        c.fillText('FPS LOCKED', gx, gy + 54);
+      } else if (cd.type === 'toggle') {
+        // Micro-interaction UI button & toggle sequence
+        c.font = `600 14px ${FONT_MONO}`;
+        c.fillStyle = 'rgba(11,11,15,0.5)';
+        c.fillText('MICRO-INTERACTIONS', 36, 44);
+
+        const tog = easeInOutQuart(clamp((lt - 0.55 * BEAT) / (0.65 * BEAT)));
+        const tx = 132, ty = 132, tw = 258, th = 96;
+        roundRectPath(c, tx, ty, tw, th, 48);
+        c.fillStyle = tog > 0.5 ? C.ink : '#E6E2D8';
+        c.fill();
+
+        const knobX = lerp(tx + 48, tx + tw - 48, tog);
+        c.fillStyle = tog > 0.5 ? C.volt : C.red;
+        c.beginPath(); c.arc(knobX, ty + 48, 36, 0, TAU); c.fill();
+
+        // Ripple ring on toggle flip
+        const rip = hit(lt, 0.88 * BEAT, 3.2);
+        if (rip > 0.02) {
+          c.strokeStyle = `rgba(255,59,31,${rip * 0.7})`;
+          c.lineWidth = 4;
+          c.beginPath(); c.arc(knobX, ty + 48, 36 + (1 - rip) * 74, 0, TAU); c.stroke();
+        }
+
+        // Animated checkmark pill below
+        const chk = easeOutExpo(inv(1.15 * BEAT, 1.55 * BEAT, lt));
+        roundRectPath(c, 132, 254, 258, 52, 26);
+        c.fillStyle = chk > 0.1 ? C.cobalt : '#EFECE4';
+        c.fill();
+        c.fillStyle = chk > 0.1 ? C.bone : C.ink;
+        c.font = `700 16px ${FONT_MONO}`;
+        c.textAlign = 'center';
+        c.fillText(chk > 0.1 ? '✓  SHIPPED' : 'DEPLOYING…', tx + tw * 0.5, 286);
+      } else if (cd.type === 'chart') {
+        // Drawing vector sparkline area chart
+        c.font = `700 15px ${FONT_MONO}`;
+        c.fillStyle = C.ink;
+        c.fillText('RETENTION  +248%', 42, 48);
+
+        const drawP = easeOutExpo(inv(0.1, 0.65, u));
+        const pts = [0.22, 0.34, 0.28, 0.52, 0.44, 0.74, 0.66, 0.88, 0.96];
+        const x0 = 42, x1 = cd.w - 42, y0 = cd.h - 46, y1 = 90;
+
+        c.beginPath();
+        const maxIdx = (pts.length - 1) * drawP;
+        let lastX = x0, lastY = y0;
+        for (let k = 0; k < pts.length; k++) {
+          if (k > maxIdx + 1) break;
+          const x = lerp(x0, x1, k / (pts.length - 1));
+          const y = lerp(y0, y1, pts[k]);
+          if (k === 0) c.moveTo(x, y);
+          else if (k <= maxIdx) { c.lineTo(x, y); lastX = x; lastY = y; }
+          else {
+            const frac = maxIdx - (k - 1);
+            const px = lerp(x0, x1, (k - 1) / (pts.length - 1));
+            const py = lerp(y0, y1, pts[k - 1]);
+            lastX = lerp(px, x, frac);
+            lastY = lerp(py, y, frac);
+            c.lineTo(lastX, lastY);
+          }
+        }
+        c.strokeStyle = C.ink;
+        c.lineWidth = 7;
+        c.lineCap = 'round';
+        c.lineJoin = 'round';
+        c.stroke();
+
+        // Area fill under curve
+        c.lineTo(lastX, y0);
+        c.lineTo(x0, y0);
+        c.closePath();
+        c.fillStyle = 'rgba(11,11,15,0.12)';
+        c.fill();
+
+        // Glowing endpoint dot
+        c.fillStyle = C.red;
+        c.beginPath(); c.arc(lastX, lastY, 12 + pulse * 4, 0, TAU); c.fill();
+        c.fillStyle = C.bone;
+        c.beginPath(); c.arc(lastX, lastY, 5, 0, TAU); c.fill();
+      } else if (cd.type === 'glyph') {
+        // Brand Identity Construction "Aa" with golden-ratio circles
+        c.save();
+        c.strokeStyle = 'rgba(244,241,234,0.32)';
+        c.lineWidth = 1.5;
+        const gx = cd.w * 0.56, gy = cd.h * 0.52;
+        const rRot = lt * 0.5;
+        c.beginPath(); c.arc(gx, gy, 118, 0, TAU); c.stroke();
+        c.beginPath(); c.arc(gx - 58, gy + 16, 68, 0, TAU); c.stroke();
+        c.beginPath(); c.moveTo(0, gy); c.lineTo(cd.w, gy); c.stroke();
+        c.beginPath(); c.moveTo(gx, 0); c.lineTo(gx, cd.h); c.stroke();
+
+        // Diagonal tangent line
+        c.strokeStyle = C.volt;
+        c.beginPath();
+        c.moveTo(gx + Math.cos(rRot) * 165, gy + Math.sin(rRot) * 165);
+        c.lineTo(gx - Math.cos(rRot) * 165, gy - Math.sin(rRot) * 165);
+        c.stroke();
+
+        c.font = `900 185px ${FONT_SANS}`;
+        c.fillStyle = C.bone;
+        c.textAlign = 'left';
+        c.textBaseline = 'middle';
+        if ('letterSpacing' in c) c.letterSpacing = '-8px';
+        c.fillText('Aa', 54, gy + 12);
+
+        if ('letterSpacing' in c) c.letterSpacing = '0px';
+        c.font = `italic 400 100px ${FONT_SERIF}`;
+        c.fillStyle = C.volt;
+        c.fillText('Brand', 348, gy + 18);
+        c.restore();
+      }
+
+      c.restore();
+    });
+
+    // Final 0.85 beats: Rapid 4-cut eighth-note strobe montage before Climax!
+    if (lt >= dur - 0.92 * BEAT) {
+      const mt = (lt - (dur - 0.92 * BEAT)) / (0.92 * BEAT);
+      const slide = Math.min(3, Math.floor(mt * 4));
+      const panels = [
+        { bg: C.red,    fg: C.bone, txt: 'TYPE' },
+        { bg: C.ink,    fg: C.volt, txt: '3D' },
+        { bg: C.cobalt, fg: C.bone, txt: 'FLUID' },
+        { bg: C.volt,   fg: C.ink,  txt: 'READY?' },
+      ];
+      const p = panels[slide];
+      c.fillStyle = p.bg;
+      c.fillRect(0, 0, W, H);
+      c.save();
+      c.translate(CX, CY);
+      const sc = 1 + ((mt * 4) % 1) * 0.14;
+      c.scale(sc, sc);
+      c.font = `900 310px ${FONT_SANS}`;
+      c.textAlign = 'center';
+      c.textBaseline = 'middle';
+      if ('letterSpacing' in c) c.letterSpacing = '-12px';
+      c.fillStyle = p.fg;
+      c.fillText(p.txt, 0, 0);
+      c.restore();
+    }
+  }
+
+  // =========================================================================
+  //  ACT VI — CLIMAX: HYPERSPEED TUNNEL & COLLISION (11.250s – 13.125s | B24–28)
+  // =========================================================================
+  function renderAct6(c, t) {
+    const t0 = ACTS[5].start;
+    const lt = t - t0;
+    const dur = ACTS[5].end - t0;
+    const u = lt / dur;
+    const pulse = beatPulse(t, 6.5, 2); // double-time energy
+
+    c.fillStyle = C.void;
+    c.fillRect(0, 0, W, H);
+
+    // Center warp glow
+    const warpG = c.createRadialGradient(CX, CY, 10, CX, CY, 860);
+    warpG.addColorStop(0, `rgba(255,59,31,${0.32 + pulse * 0.25})`);
+    warpG.addColorStop(0.45, `rgba(26,59,255,${0.18 + u * 0.16})`);
+    warpG.addColorStop(1, 'rgba(7,7,9,0)');
+    c.fillStyle = warpG;
+    c.fillRect(0, 0, W, H);
+
+    // Rotating perspective wireframe portal tunnel
+    const numPortals = 14;
+    c.save();
+    for (let i = 0; i < numPortals; i++) {
+      const z = ((i / numPortals) - (lt * 1.45)) % 1;
+      const zn = z < 0 ? z + 1 : z;
+      const s = 1 / Math.max(0.06, zn);
+      const pw = 140 * s;
+      const ph = 82 * s;
+      const rot = (1 - zn) * 0.55 + lt * 0.7;
+      const alpha = clamp(map(zn, 0.06, 0.96, 1, 0.04));
+
+      c.save();
+      c.translate(CX, CY);
+      c.rotate(rot);
+      c.strokeStyle = i % 3 === 0 ? `rgba(255,59,31,${alpha})` : i % 3 === 1 ? `rgba(212,255,0,${alpha * 0.85})` : `rgba(244,241,234,${alpha * 0.6})`;
+      c.lineWidth = Math.max(1.5, 3.8 * (1 - zn));
+      c.strokeRect(-pw, -ph, pw * 2, ph * 2);
+      c.restore();
+    }
+    c.restore();
+
+    // 220 deterministic hyperspeed streak particles (converging to center on final beat!)
+    const converge = easeInOutCubic(inv(0.62, 0.96, u));
+    c.save();
+    c.lineCap = 'round';
+    for (let i = 0; i < PARTICLES.length; i++) {
+      const p = PARTICLES[i];
+      const travel = ((p.z0 - lt * p.speed * 0.95) % 1 + 1) % 1;
+      const depth = 1 / Math.max(0.08, travel);
+      const dist = p.rad * 260 * depth * (1 - converge * 0.94);
+      const ang = p.ang + lt * (0.28 + converge * 2.2);
+      const x = CX + Math.cos(ang) * dist;
+      const y = CY + Math.sin(ang) * dist;
+
+      // Motion blur trail behind particle
+      const tailLen = lerp(18, 86, 1 - travel) * (1 - converge * 0.7);
+      const tx = x - Math.cos(ang) * tailLen;
+      const ty = y - Math.sin(ang) * tailLen;
+
+      c.strokeStyle = p.color;
+      c.globalAlpha = clamp(map(travel, 0.08, 0.95, 0.95, 0.12));
+      c.lineWidth = Math.max(1.5, p.size * (1 - travel) * 1.45);
+      c.beginPath();
+      c.moveTo(tx, ty);
+      c.lineTo(x, y);
+      c.stroke();
+    }
+    c.restore();
+
+    // Macro beat-slammed climax typography: EVERY -> FRAME -> COUNTS.
+    const hits = [
+      { txt: 'EVERY',   t0: 0.0,         t1: 0.95 * BEAT, col: C.bone },
+      { txt: 'FRAME',   t0: 0.95 * BEAT, t1: 1.85 * BEAT, col: C.volt },
+      { txt: 'COUNTS.', t0: 1.85 * BEAT, t1: 3.15 * BEAT, col: C.bone },
+    ];
+    hits.forEach(h => {
+      if (lt >= h.t0 && lt < h.t1) {
+        const hl = (lt - h.t0) / (h.t1 - h.t0);
+        const punch = easeOutExpo(inv(0, 0.25, hl));
+        const sc = lerp(1.32, 0.96, punch) + pulse * 0.04;
+        const rgb = (1 - easeOutExpo(inv(0, 0.42, hl))) * 22;
+
+        c.save();
+        c.translate(CX + Math.sin(t * 110) * rgb * 0.4, CY);
+        c.scale(sc, sc);
+        c.font = `900 264px ${FONT_SANS}`;
+        c.textAlign = 'center';
+        c.textBaseline = 'middle';
+        if ('letterSpacing' in c) c.letterSpacing = '-10px';
+
+        // Heavy RGB split on slam
+        if (rgb > 0.8) {
+          c.fillStyle = 'rgba(255,59,31,0.85)';
+          c.fillText(h.txt, -rgb, 0);
+          c.fillStyle = 'rgba(26,59,255,0.85)';
+          c.fillText(h.txt, rgb, 0);
+        }
+        c.fillStyle = h.col;
+        c.fillText(h.txt, 0, 0);
+        c.restore();
+      }
+    });
+
+    // Final convergence aperture prism + white-hot flash into Finale
+    if (u > 0.68) {
+      const cp = easeOutExpo(inv(0.68, 0.96, u));
+      c.save();
+      c.translate(CX, CY);
+      c.rotate(lt * 4.5);
+      const r = lerp(240, 26, cp);
+      c.strokeStyle = C.volt;
+      c.lineWidth = 6;
+      c.beginPath();
+      for (let i = 0; i < 4; i++) {
+        const a = i * Math.PI * 0.5;
+        if (i === 0) c.moveTo(Math.cos(a) * r, Math.sin(a) * r);
+        else c.lineTo(Math.cos(a) * r, Math.sin(a) * r);
+      }
+      c.closePath();
+      c.stroke();
+      c.restore();
+    }
+
+    // Peak flash burst right at Beat 28
+    const flash = easeInExpo(inv(0.90, 1.0, u));
+    if (flash > 0.01) {
+      c.fillStyle = `rgba(255, 248, 240, ${flash})`;
+      c.fillRect(0, 0, W, H);
+    }
+  }
+
+  // =========================================================================
+  //  ACT VII — SIGNATURE FINALE & SHOWREEL LOCKUP (13.125s – 15.000s | B28–32)
+  // =========================================================================
+  function renderAct7(c, t) {
+    const t0 = ACTS[6].start;
+    const lt = t - t0;
+    const dur = ACTS[6].end - t0;
+    const u = lt / dur;
+
+    // Gallery-grade deep obsidian finish
+    c.fillStyle = C.void;
+    c.fillRect(0, 0, W, H);
+
+    // Subtle warm radial halo behind emblem
+    const glow = c.createRadialGradient(CX, CY - 40, 30, CX, CY - 40, 720);
+    glow.addColorStop(0, `rgba(255,59,31,${0.14 + Math.sin(lt * 2.5) * 0.03})`);
+    glow.addColorStop(0.6, 'rgba(26,59,255,0.05)');
+    glow.addColorStop(1, 'rgba(7,7,9,0)');
+    c.fillStyle = glow;
+    c.fillRect(0, 0, W, H);
+
+    // Floating ambient dust motes
+    c.save();
+    for (let i = 0; i < DUST.length; i++) {
+      const d = DUST[i];
+      const y = ((d.y - lt * d.spd) % H + H) % H;
+      const x = d.x + Math.sin(lt * 1.1 + d.phase) * 18;
+      c.fillStyle = d.col;
+      c.globalAlpha = 0.22 + 0.16 * Math.sin(lt * 3 + d.phase);
+      c.beginPath(); c.arc(x, y, d.r, 0, TAU); c.fill();
+    }
+    c.restore();
+
+    // Custom geometric monoline brand emblem (diamond-eye iris) drawing itself cleanly
+    const emP = easeOutExpo(inv(0.05, 0.45, u));
+    c.save();
+    c.translate(CX, CY - 165);
+    c.scale(lerp(0.6, 1.0, emP), lerp(0.6, 1.0, emP));
+
+    // Outer dashed orbit
+    c.save();
+    c.rotate(lt * 0.4);
+    c.strokeStyle = 'rgba(244,241,234,0.22)';
+    c.lineWidth = 1.5;
+    c.setLineDash([3, 10]);
+    c.beginPath(); c.arc(0, 0, 72, 0, TAU); c.stroke();
+    c.restore();
+
+    // Diamond contour
+    c.save();
+    c.rotate(lerp(Math.PI * 0.5, 0, emP));
+    c.strokeStyle = C.bone;
+    c.lineWidth = 3.5;
+    c.beginPath();
+    c.moveTo(0, -48); c.lineTo(48, 0); c.lineTo(0, 48); c.lineTo(-48, 0);
+    c.closePath();
+    c.stroke();
+
+    // Inner vermilion iris core
+    c.fillStyle = C.red;
+    c.beginPath();
+    c.arc(0, 0, 14 * easeOutBack(inv(0.18, 0.55, u)), 0, TAU);
+    c.fill();
+    c.restore();
+    c.restore();
+
+    // Eyebrow label
+    const e1 = easeOutExpo(inv(0.12, 0.42, u));
+    c.save();
+    c.globalAlpha = e1;
+    c.font = `600 18px ${FONT_MONO}`;
+    if ('letterSpacing' in c) c.letterSpacing = '9px';
+    c.fillStyle = C.red;
+    c.textAlign = 'center';
+    c.fillText('MOTION DESIGN SHOWREEL · 2026', CX, CY - 44 + (1 - e1) * 18);
+    c.restore();
+
+    // Hero Lockup: "MOTION" + editorial italic "by design"
+    const tLock = easeOutExpo(inv(0.16, 0.58, u));
+    drawMaskedText(c, 'MOTION', CX, CY + 104, tLock, {
+      font: `900 176px ${FONT_SANS}`,
+      color: C.bone,
+      align: 'center',
+      boxH: 200,
+      padX: 900,
+      letterSpacing: '10px',
+    });
+
+    // Vermilion razor rule slicing cleanly underneath
+    const ruleW = 460 * easeOutExpo(inv(0.28, 0.68, u));
+    c.fillStyle = C.red;
+    c.fillRect(CX - ruleW * 0.5, CY + 148, ruleW, 3);
+
+    // Subtitle capability strip
+    const e2 = easeOutExpo(inv(0.32, 0.68, u));
+    c.save();
+    c.globalAlpha = e2;
+    c.font = `italic 400 54px ${FONT_SERIF}`;
+    c.fillStyle = C.volt;
+    c.textAlign = 'center';
+    c.fillText('crafted frame by frame', CX, CY + 214 + (1 - e2) * 14);
+
+    c.font = `500 15px ${FONT_MONO}`;
+    if ('letterSpacing' in c) c.letterSpacing = '4px';
+    c.fillStyle = 'rgba(244,241,234,0.62)';
+    c.fillText('KINETIC TYPE   ·   SPATIAL 3D   ·   PHYSICS   ·   UI SYSTEMS   ·   SOUND SYNC', CX, CY + 286);
+    c.restore();
+
+    // White flash decay right after Beat 28 transition
+    const flashFade = 1 - easeOutExpo(inv(0.0, 0.16, u));
+    if (flashFade > 0.01) {
+      c.fillStyle = `rgba(255, 248, 240, ${flashFade})`;
+      c.fillRect(0, 0, W, H);
+    }
+
+    // Subtle final vignette breathe before seamless loop back to Frame 0
+    if (u > 0.90) {
+      const fOut = easeInCubic(inv(0.90, 1.0, u)) * 0.35;
+      c.fillStyle = `rgba(7,7,9,${fOut})`;
+      c.fillRect(0, 0, W, H);
+    }
+  }
+
+  // =========================================================================
+  //  MASTER FRAME COMPOSITOR
+  // =========================================================================
+  function getActIndex(t) {
+    for (let i = ACTS.length - 1; i >= 0; i--) {
+      if (t >= ACTS[i].start) return i;
+    }
+    return 0;
+  }
+
+  function renderFrame(t) {
+    const tt = clamp(t, 0, DURATION);
+    ctx.save();
+    ctx.setTransform(scaleX, 0, 0, scaleY, 0, 0);
+
+    const act = getActIndex(tt);
+    switch (act) {
+      case 0: renderAct1(ctx, tt); break;
+      case 1: renderAct2(ctx, tt); break;
+      case 2: renderAct3(ctx, tt); break;
+      case 3: renderAct4(ctx, tt); break;
+      case 4: renderAct5(ctx, tt); break;
+      case 5: renderAct6(ctx, tt); break;
+      case 6: renderAct7(ctx, tt); break;
+    }
+
+    // Minimalist editorial cinema HUD framing
+    const isLight = (act === 1) || (act === 4 && tt < ACTS[4].end - 0.92 * BEAT);
+    drawCinemaHUD(ctx, tt, !isLight);
+
+    // Subtle organic animated film grain overlay (24fps feel)
+    const gx = -Math.floor(hash(Math.floor(tt * 24) * 3.1) * 128);
+    const gy = -Math.floor(hash(Math.floor(tt * 24) * 7.7) * 128);
+    ctx.globalAlpha = isLight ? 0.30 : 0.42;
+    const pat = ctx.createPattern(grainCanvas, 'repeat');
+    ctx.save();
+    ctx.translate(gx, gy);
+    ctx.fillStyle = pat;
+    ctx.fillRect(-gx, -gy, W, H);
+    ctx.restore();
+    ctx.globalAlpha = 1;
+
+    ctx.restore();
+  }
+
+  // =========================================================================
+  //  WEB AUDIO API 128-BPM PROCEDURAL SOUNDTRACK (100% SELF-CONTAINED)
+  // =========================================================================
+  class SoundEngine {
+    constructor() {
+      this.ctx = null;
+      this.master = null;
+      this.muted = false;
+      this.noiseBuf = null;
+      this.lastBeat = -1;
+      this.lastEighth = -1;
+      this.started = false;
+    }
+
+    unlock() {
+      if (!this.ctx) {
+        const AC = window.AudioContext || window.webkitAudioContext;
+        if (!AC) return false;
+        this.ctx = new AC();
+        this.master = this.ctx.createGain();
+        this.master.gain.value = this.muted ? 0 : 0.52;
+
+        const comp = this.ctx.createDynamicsCompressor();
+        comp.threshold.value = -14;
+        comp.ratio.value = 5;
+        this.master.connect(comp);
+        comp.connect(this.ctx.destination);
+
+        // Precompute white noise buffer for hats/snares/risers
+        const sr = this.ctx.sampleRate;
+        this.noiseBuf = this.ctx.createBuffer(1, sr * 1.2, sr);
+        const data = this.noiseBuf.getChannelData(0);
+        for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1;
+      }
+      if (this.ctx.state === 'suspended') {
+        this.ctx.resume().catch(() => {});
+      }
+      this.started = this.ctx.state === 'running';
+      return this.started;
+    }
+
+    setMuted(m) {
+      this.muted = m;
+      if (this.master && this.ctx) {
+        this.master.gain.setTargetAtTime(m ? 0 : 0.52, this.ctx.currentTime, 0.02);
+      }
+    }
+
+    reset() {
+      this.lastBeat = -1;
+      this.lastEighth = -1;
+    }
+
+    kick(gain = 0.72, pitch = 135) {
+      const now = this.ctx.currentTime;
+      const o = this.ctx.createOscillator();
+      const g = this.ctx.createGain();
+      o.type = 'sine';
+      o.frequency.setValueAtTime(pitch, now);
+      o.frequency.exponentialRampToValueAtTime(38, now + 0.14);
+      g.gain.setValueAtTime(gain, now);
+      g.gain.exponentialRampToValueAtTime(0.001, now + 0.28);
+      o.connect(g); g.connect(this.master);
+      o.start(now); o.stop(now + 0.3);
+    }
+
+    hat(gain = 0.14, open = false) {
+      const now = this.ctx.currentTime;
+      const s = this.ctx.createBufferSource();
+      s.buffer = this.noiseBuf;
+      const f = this.ctx.createBiquadFilter();
+      f.type = 'highpass';
+      f.frequency.value = 7200;
+      const g = this.ctx.createGain();
+      g.gain.setValueAtTime(gain, now);
+      g.gain.exponentialRampToValueAtTime(0.001, now + (open ? 0.18 : 0.055));
+      s.connect(f); f.connect(g); g.connect(this.master);
+      s.start(now); s.stop(now + 0.22);
+    }
+
+    clap(gain = 0.24) {
+      const now = this.ctx.currentTime;
+      const s = this.ctx.createBufferSource();
+      s.buffer = this.noiseBuf;
+      const f = this.ctx.createBiquadFilter();
+      f.type = 'bandpass';
+      f.frequency.value = 1850;
+      f.Q.value = 0.9;
+      const g = this.ctx.createGain();
+      g.gain.setValueAtTime(gain, now);
+      g.gain.exponentialRampToValueAtTime(0.001, now + 0.16);
+      s.connect(f); f.connect(g); g.connect(this.master);
+      s.start(now); s.stop(now + 0.18);
+    }
+
+    stab(freq = 110, gain = 0.22, dur = 0.42) {
+      const now = this.ctx.currentTime;
+      const freqs = [freq, freq * 1.5, freq * 2.003];
+      const filter = this.ctx.createBiquadFilter();
+      filter.type = 'lowpass';
+      filter.frequency.setValueAtTime(2400, now);
+      filter.frequency.exponentialRampToValueAtTime(260, now + dur);
+
+      const g = this.ctx.createGain();
+      g.gain.setValueAtTime(gain, now);
+      g.gain.exponentialRampToValueAtTime(0.001, now + dur);
+      filter.connect(g); g.connect(this.master);
+
+      freqs.forEach(fr => {
+        const o = this.ctx.createOscillator();
+        o.type = 'sawtooth';
+        o.frequency.setValueAtTime(fr, now);
+        o.connect(filter);
+        o.start(now); o.stop(now + dur + 0.04);
+      });
+    }
+
+    tick(freq = 920, gain = 0.09) {
+      const now = this.ctx.currentTime;
+      const o = this.ctx.createOscillator();
+      const g = this.ctx.createGain();
+      o.type = 'triangle';
+      o.frequency.setValueAtTime(freq, now);
+      o.frequency.exponentialRampToValueAtTime(freq * 0.45, now + 0.04);
+      g.gain.setValueAtTime(gain, now);
+      g.gain.exponentialRampToValueAtTime(0.001, now + 0.05);
+      o.connect(g); g.connect(this.master);
+      o.start(now); o.stop(now + 0.06);
+    }
+
+    riser(dur = 0.9) {
+      const now = this.ctx.currentTime;
+      const s = this.ctx.createBufferSource();
+      s.buffer = this.noiseBuf;
+      const f = this.ctx.createBiquadFilter();
+      f.type = 'bandpass';
+      f.Q.value = 3;
+      f.frequency.setValueAtTime(300, now);
+      f.frequency.exponentialRampToValueAtTime(5400, now + dur);
+      const g = this.ctx.createGain();
+      g.gain.setValueAtTime(0.02, now);
+      g.gain.linearRampToValueAtTime(0.28, now + dur);
+      g.gain.exponentialRampToValueAtTime(0.001, now + dur + 0.08);
+      s.connect(f); f.connect(g); g.connect(this.master);
+      s.start(now); s.stop(now + dur + 0.12);
+    }
+
+    finalChord() {
+      const now = this.ctx.currentTime;
+      const notes = [110, 164.81, 220, 277.18, 329.63]; // A major warm cinema chord
+      const f = this.ctx.createBiquadFilter();
+      f.type = 'lowpass';
+      f.frequency.setValueAtTime(2200, now);
+      f.frequency.exponentialRampToValueAtTime(420, now + 1.75);
+      const g = this.ctx.createGain();
+      g.gain.setValueAtTime(0.001, now);
+      g.gain.linearRampToValueAtTime(0.18, now + 0.08);
+      g.gain.exponentialRampToValueAtTime(0.001, now + 1.85);
+      f.connect(g); g.connect(this.master);
+
+      notes.forEach((n, i) => {
+        const o = this.ctx.createOscillator();
+        o.type = i < 2 ? 'sawtooth' : 'triangle';
+        o.frequency.value = n;
+        o.detune.value = (i - 2) * 5;
+        o.connect(f);
+        o.start(now); o.stop(now + 1.9);
+      });
+    }
+
+    sync(t, isPlaying) {
+      if (!isPlaying || !this.ctx || this.ctx.state !== 'running' || this.muted) return;
+      const beat = Math.floor(t / BEAT);
+      const eighth = Math.floor(t / (BEAT * 0.5));
+
+      if (eighth !== this.lastEighth) {
+        this.lastEighth = eighth;
+        // Crisp offbeat hi-hats during main groove (beats 4..27)
+        if (beat >= 4 && beat < 28) {
+          this.hat(eighth % 2 === 1 ? 0.14 : 0.05, eighth % 4 === 2);
+        }
+        // Extra snare ticks in climax strobe
+        if (beat === 23) this.tick(1320, 0.12);
+      }
+
+      if (beat !== this.lastBeat) {
+        this.lastBeat = beat;
+        // Kicks locked to musical sections
+        if (beat === 0) { this.tick(640, 0.16); }
+        if (beat === 1 || beat === 2 || beat === 3) { this.tick(760 + beat * 160, 0.11); }
+        if (beat === 3) this.riser(BEAT * 0.95);
+
+        if (beat >= 4 && beat < 28) {
+          this.kick(beat >= 24 ? 0.85 : 0.68, beat >= 24 ? 160 : 132);
+          if (beat % 2 === 1) this.clap(beat >= 24 ? 0.30 : 0.20);
+        }
+
+        // Musical stabs on scene transitions
+        if (beat === 4)  this.stab(110, 0.26, 0.52);  // Act II
+        if (beat === 9)  this.stab(130.8, 0.24, 0.55); // Act III
+        if (beat === 14) this.stab(98, 0.25, 0.55);   // Act IV
+        if (beat === 19) this.stab(146.8, 0.24, 0.48); // Act V
+        if (beat === 22) this.riser(BEAT * 1.9);
+        if (beat === 24) this.stab(110, 0.32, 0.65);  // Act VI Climax
+        if (beat === 26) this.riser(BEAT * 1.85);
+        if (beat === 28) {
+          this.kick(0.92, 115);
+          this.finalChord(); // Act VII Finale
+        }
+      }
+    }
+  }
+
+  const audio = new SoundEngine();
+
+  // =========================================================================
+  //  PLAYBACK ENGINE, UI WIRING & DETERMINISTIC SEEK API
+  // =========================================================================
+  let currentTime = 0;
+  let playing = true;
+  let loop = true;
+  let lastPerf = performance.now();
+  let dragging = false;
+
+  const viewport   = document.getElementById('viewport');
+  const dockWrap   = document.getElementById('dockWrap');
+  const btnPlay    = document.getElementById('btnPlay');
+  const iconPlay   = document.getElementById('iconPlay');
+  const iconPause  = document.getElementById('iconPause');
+  const btnReplay  = document.getElementById('btnReplay');
+  const btnLoop    = document.getElementById('btnLoop');
+  const btnMute    = document.getElementById('btnMute');
+  const iconSOn    = document.getElementById('iconSoundOn');
+  const iconSOff   = document.getElementById('iconSoundOff');
+  const btnFS      = document.getElementById('btnFS');
+  const scrubber   = document.getElementById('scrubber');
+  const track      = document.getElementById('track');
+  const trackFill  = document.getElementById('trackFill');
+  const trackThumb = document.getElementById('trackThumb');
+  const timecode   = document.getElementById('timecode');
+  const actBadge   = document.getElementById('actBadge');
+  const soundPill  = document.getElementById('soundPill');
+
+  // Render act boundary ticks onto scrubber
+  ACTS.slice(1).forEach(a => {
+    const tick = document.createElement('div');
+    tick.className = 'act-tick';
+    tick.style.left = `${(a.start / DURATION) * 100}%`;
+    track.appendChild(tick);
+  });
+
+  function updateUI() {
+    const pct = (currentTime / DURATION) * 100;
+    trackFill.style.width = `${pct}%`;
+    trackThumb.style.left = `${pct}%`;
+    scrubber.setAttribute('aria-valuenow', currentTime.toFixed(2));
+    timecode.innerHTML = `${formatTime(currentTime)} <span class="dim">/ 15.00</span>`;
+    actBadge.textContent = ACTS[getActIndex(currentTime)].label;
+    iconPlay.style.display = playing ? 'none' : 'block';
+    iconPause.style.display = playing ? 'block' : 'none';
+    iconSOn.style.display = audio.muted ? 'none' : 'block';
+    iconSOff.style.display = audio.muted ? 'block' : 'none';
+    btnLoop.classList.toggle('active', loop);
+    dockWrap.classList.toggle('show', !playing || currentTime >= DURATION - 0.05);
+  }
+
+  function formatTime(s) {
+    const mm = Math.floor(s / 60);
+    const ss = Math.floor(s % 60);
+    const cs = Math.floor((s - Math.floor(s)) * 100);
+    return `${String(mm).padStart(2, '0')}:${String(ss).padStart(2, '0')}.${String(cs).padStart(2, '0')}`;
+  }
+
+  function tryUnlockAudio() {
+    const ok = audio.unlock();
+    soundPill.classList.toggle('visible', !ok && !audio.muted);
+    return ok;
+  }
+
+  function togglePlay() {
+    tryUnlockAudio();
+    if (!playing && currentTime >= DURATION - 0.02) {
+      currentTime = 0;
+      audio.reset();
+    }
+    playing = !playing;
+    lastPerf = performance.now();
+    updateUI();
+  }
+
+  function replay() {
+    tryUnlockAudio();
+    currentTime = 0;
+    audio.reset();
+    playing = true;
+    lastPerf = performance.now();
+    updateUI();
+  }
+
+  function seekToClientX(clientX) {
+    const rect = track.getBoundingClientRect();
+    const pct = clamp((clientX - rect.left) / rect.width);
+    currentTime = pct * DURATION;
+    audio.reset();
+    renderFrame(currentTime);
+    updateUI();
+  }
+
+  btnPlay.addEventListener('click', e => { e.stopPropagation(); togglePlay(); });
+  btnReplay.addEventListener('click', e => { e.stopPropagation(); replay(); });
+  btnLoop.addEventListener('click', e => { e.stopPropagation(); loop = !loop; updateUI(); });
+  btnMute.addEventListener('click', e => {
+    e.stopPropagation();
+    audio.setMuted(!audio.muted);
+    if (!audio.muted) tryUnlockAudio();
+    soundPill.classList.toggle('visible', false);
+    updateUI();
+  });
+  btnFS.addEventListener('click', e => {
+    e.stopPropagation();
+    if (!document.fullscreenElement) viewport.requestFullscreen?.().catch(() => {});
+    else document.exitFullscreen?.().catch(() => {});
+  });
+  soundPill.addEventListener('click', e => {
+    e.stopPropagation();
+    audio.setMuted(false);
+    tryUnlockAudio();
+    soundPill.classList.remove('visible');
+    updateUI();
+  });
+
+  viewport.addEventListener('click', e => {
+    if (e.target.closest('#dock')) return;
+    if (!audio.started && !audio.muted) {
+      tryUnlockAudio();
+    } else {
+      togglePlay();
+    }
+  });
+
+  scrubber.addEventListener('pointerdown', e => {
+    e.stopPropagation();
+    dragging = true;
+    scrubber.setPointerCapture(e.pointerId);
+    seekToClientX(e.clientX);
+  });
+  scrubber.addEventListener('pointermove', e => {
+    if (!dragging) return;
+    seekToClientX(e.clientX);
+  });
+  scrubber.addEventListener('pointerup', e => {
+    dragging = false;
+    scrubber.releasePointerCapture?.(e.pointerId);
+  });
+
+  window.addEventListener('keydown', e => {
+    if (e.code === 'Space') { e.preventDefault(); togglePlay(); }
+    else if (e.key === 'r' || e.key === 'R') replay();
+    else if (e.key === 'm' || e.key === 'M') {
+      audio.setMuted(!audio.muted);
+      if (!audio.muted) tryUnlockAudio();
+      updateUI();
+    }
+    else if (e.key === 'l' || e.key === 'L') { loop = !loop; updateUI(); }
+    else if (e.key === 'f' || e.key === 'F') {
+      if (!document.fullscreenElement) viewport.requestFullscreen?.().catch(() => {});
+      else document.exitFullscreen?.().catch(() => {});
+    }
+    else if (e.key === 'ArrowRight') {
+      currentTime = clamp(currentTime + BEAT);
+      audio.reset();
+      renderFrame(currentTime); updateUI();
+    }
+    else if (e.key === 'ArrowLeft') {
+      currentTime = clamp(currentTime - BEAT);
+      audio.reset();
+      renderFrame(currentTime); updateUI();
+    }
+  });
+
+  // Main animation loop
+  function tick(now) {
+    const dt = Math.min(0.05, Math.max(0, (now - lastPerf) / 1000));
+    lastPerf = now;
+
+    if (playing && !dragging) {
+      currentTime += dt;
+      if (currentTime >= DURATION) {
+        if (loop) {
+          currentTime = currentTime % DURATION;
+          audio.reset();
+        } else {
+          currentTime = DURATION;
+          playing = false;
+        }
+      }
+      audio.sync(currentTime, playing);
+    }
+
+    renderFrame(currentTime);
+    updateUI();
+    requestAnimationFrame(tick);
+  }
+
+  // Expose deterministic inspection API
+  window.__showreel = {
+    duration: DURATION,
+    acts: ACTS,
+    seek(t) {
+      playing = false;
+      currentTime = clamp(t, 0, DURATION);
+      audio.reset();
+      renderFrame(currentTime);
+      updateUI();
+    },
+    play() { playing = true; lastPerf = performance.now(); updateUI(); },
+    pause() { playing = false; updateUI(); },
+  };
+
+  // Attempt subtle autoplay audio unlock; show pill if browser requires gesture
+  if (!tryUnlockAudio()) {
+    soundPill.classList.add('visible');
+  }
+  renderFrame(0);
+  updateUI();
+  requestAnimationFrame(tick);
+})();
+</script>
+</body>
+</html>
